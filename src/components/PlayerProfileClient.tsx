@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   ArrowLeft,
   Award,
   Crown,
   Edit3,
+  Eye,
   Save,
   Shield,
   Sparkles,
@@ -26,6 +28,7 @@ import type {
   Match,
   MatchPlayerStat,
   PlayerCareerAggregates,
+  PlayerNote,
   Profile,
 } from '@/types/database';
 import { useAuth } from './AuthProvider';
@@ -59,6 +62,7 @@ export function PlayerProfileClient({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [takenJerseys, setTakenJerseys] = useState<TakenJersey[]>([]);
+  const [visibleNotes, setVisibleNotes] = useState<PlayerNote[]>([]);
 
   useEffect(() => {
     if (!editing) return;
@@ -87,6 +91,31 @@ export function PlayerProfileClient({
     currentUserProfile?.role === 'admin' &&
     currentUserProfile?.status === 'approved';
   const canEdit = isSelf || isAdmin;
+
+  useEffect(() => {
+    if (!isSelf && !isAdmin) return;
+    let cancelled = false;
+    const supabase = createClient();
+    let query = supabase
+      .from('player_notes')
+      .select('*, author:profiles!player_notes_author_id_fkey(id, gamertag)')
+      .eq('player_id', player.id)
+      .order('created_at', { ascending: false });
+
+    if (!isAdmin) {
+      query = query.eq('visibility', 'public');
+    }
+
+    query.then(({ data }) => {
+      if (!cancelled && data) {
+        setVisibleNotes(data as PlayerNote[]);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, isSelf, player.id]);
 
   const [form, setForm] = useState({
     gamertag: player.gamertag,
@@ -316,6 +345,83 @@ export function PlayerProfileClient({
           <StatRadar metrics={radarMetrics} size={210} />
         </div>
       </section>
+
+      {/* PUBLIC NOTES / DISCIPLINE NOTICE FOR SELF OR ADMIN */}
+      {(isSelf || isAdmin) &&
+        ((player.disciplinary_status &&
+          player.disciplinary_status !== 'ok' &&
+          (isAdmin || player.disciplinary_visibility === 'public')) ||
+          visibleNotes.length > 0) && (
+          <section className="editorial-card space-y-4 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-[#d4bf92]" />
+                <h2 className="text-sm font-medium uppercase tracking-wider text-white">
+                  Avisos y Notas del Club
+                </h2>
+              </div>
+
+              {player.disciplinary_status &&
+                player.disciplinary_status !== 'ok' &&
+                (isAdmin || player.disciplinary_visibility === 'public') && (
+                  <span
+                    className={`rounded-full border px-3 py-0.5 text-xs font-medium ${
+                      player.disciplinary_status === 'sanctioned'
+                        ? 'border-rose-400/40 bg-rose-500/15 text-rose-300'
+                        : 'border-amber-400/40 bg-amber-500/15 text-amber-300'
+                    }`}
+                  >
+                    {player.disciplinary_status === 'sanctioned'
+                      ? 'Sancionado'
+                      : 'En observación'}
+                  </span>
+                )}
+            </div>
+
+            {visibleNotes.length > 0 && (
+              <div className="space-y-2.5">
+                {visibleNotes.map((n) => (
+                  <div
+                    key={n.id}
+                    className="rounded-xl border border-white/10 bg-[#07080b] p-3.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-medium uppercase tracking-wider text-[#d4bf92]">
+                        {n.note_type === 'warning'
+                          ? 'Advertencia'
+                          : n.note_type === 'absence'
+                          ? 'Ausencia a partido'
+                          : n.note_type === 'inactivity'
+                          ? 'Inactividad'
+                          : n.note_type === 'praise'
+                          ? 'Reconocimiento'
+                          : 'Nota'}
+                      </span>
+                      <div className="flex items-center gap-2 text-zinc-500">
+                        {isAdmin && (
+                          <span className="inline-flex items-center gap-1 text-[10px] text-zinc-400">
+                            <Eye className="h-3 w-3" />
+                            {n.visibility === 'public' ? 'Público' : 'Privado'}
+                          </span>
+                        )}
+                        <span>
+                          {new Date(n.created_at).toLocaleDateString('es-ES', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-200">
+                      {n.content}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
       {/* EDIT SELF PROFILE PANEL */}
       {editing && canEdit && (

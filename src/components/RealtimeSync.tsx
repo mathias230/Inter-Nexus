@@ -14,6 +14,7 @@ const REALTIME_TABLES = [
   'club_history',
   'media_gallery',
   'club_settings',
+  'player_notes',
 ] as const;
 
 export function RealtimeSync() {

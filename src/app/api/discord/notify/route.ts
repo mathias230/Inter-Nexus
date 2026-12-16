@@ -28,6 +28,7 @@ const CHANNEL_LABELS: Record<DiscordChannelKey, string> = {
   matches: 'Partidos Próximos',
   results: 'Resultados',
   lineups: 'Alineaciones',
+  staff: 'Staff / Disciplina',
 };
 
 function resolveWebhookForTarget(
@@ -37,6 +38,7 @@ function resolveWebhookForTarget(
     webhook_matches_url?: string | null;
     webhook_results_url?: string | null;
     webhook_lineups_url?: string | null;
+    webhook_staff_url?: string | null;
   } | null
 ): string {
   const legacyDb = integration?.discord_webhook_url?.trim() || '';
@@ -56,6 +58,13 @@ function resolveWebhookForTarget(
       legacyDb ||
       process.env.DISCORD_WEBHOOK_RESULTS_URL?.trim() ||
       legacyEnv
+    );
+  }
+  if (target === 'staff') {
+    return (
+      integration?.webhook_staff_url?.trim() ||
+      process.env.DISCORD_WEBHOOK_STAFF_URL?.trim() ||
+      ''
     );
   }
   return (
@@ -125,6 +134,8 @@ export async function POST(request: Request) {
       ? 'results'
       : type === 'match_lineup'
       ? 'lineups'
+      : type === 'staff_note'
+      ? 'staff'
       : channel;
 
   const webhookUrl = resolveWebhookForTarget(targetChannel, integration);
@@ -147,12 +158,57 @@ export async function POST(request: Request) {
     if (type === 'match_lineup' && integration?.notify_on_lineup === false) {
       return NextResponse.json({ sent: false, skipped: true });
     }
+    if (type === 'staff_note' && integration?.notify_on_staff === false) {
+      return NextResponse.json({ sent: false, skipped: true });
+    }
   }
 
   const siteUrl = resolveSiteUrl(request);
   let discordPayload: Record<string, unknown>;
 
-  if (type === 'test') {
+  if (type === 'staff_note') {
+    const sp = body.staffPayload || {};
+    discordPayload = {
+      username: 'InterXI FC · Staff & Disciplina',
+      embeds: [
+        {
+          title: `🛡️ Registro de Staff · ${sp.playerGamertag || 'Jugador'}`,
+          url: `${siteUrl}/admin`,
+          color: 0xf43f5e,
+          fields: [
+            {
+              name: '📌 Tipo',
+              value: String(sp.noteTypeLabel || 'Nota'),
+              inline: true,
+            },
+            {
+              name: '👁️ Visibilidad',
+              value:
+                sp.visibility === 'public'
+                  ? 'Pública (visible al jugador)'
+                  : 'Privada (solo Admins)',
+              inline: true,
+            },
+            ...(typeof sp.activeStrikes === 'number'
+              ? [
+                  {
+                    name: '⚠️ Strikes activos',
+                    value: `${sp.activeStrikes}/3`,
+                    inline: true,
+                  },
+                ]
+              : []),
+            {
+              name: '📝 Detalle',
+              value: String(sp.content || 'Sin detalle').slice(0, 1000),
+              inline: false,
+            },
+          ],
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    };
+  } else if (type === 'test') {
     const nowUnix = Math.floor(Date.now() / 1000);
     discordPayload = {
       username: 'InterXI FC · Milano Eternal',

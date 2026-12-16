@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ExternalLink,
   Lock,
   Plus,
@@ -21,6 +22,8 @@ import type {
   Match,
   MatchPlayerStat,
   MatchStatus,
+  NoteVisibility,
+  PlayerNote,
   Profile,
 } from '@/types/database';
 import { CloudinaryUploader } from '@/components/CloudinaryUploader';
@@ -30,6 +33,8 @@ interface MatchesAdminPanelProps {
   setMatches: React.Dispatch<React.SetStateAction<Match[]>>;
   leagues: League[];
   approvedPlayers: Profile[];
+  currentAdminId: string;
+  onNoteCreated: (note: PlayerNote) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -85,6 +90,8 @@ export function MatchesAdminPanel({
   setMatches,
   leagues,
   approvedPlayers,
+  currentAdminId,
+  onNoteCreated,
   onNotify,
 }: MatchesAdminPanelProps) {
   const [selectedMatchId, setSelectedMatchId] = useState<string>(
@@ -122,6 +129,8 @@ export function MatchesAdminPanel({
   );
   const [addRole, setAddRole] = useState<'starter' | 'sub'>('starter');
   const [addSlotIndex, setAddSlotIndex] = useState<number>(0);
+  const [absenceVisibility, setAbsenceVisibility] =
+    useState<NoteVisibility>('private');
 
   const selectMatch = (match: Match) => {
     setSelectedMatchId(match.id);
@@ -371,6 +380,47 @@ export function MatchesAdminPanel({
     }
     setLineup((prev) => prev.filter((r) => r.id !== rowId));
     onNotify('Jugador retirado de la convocatoria.');
+  };
+
+  const handleMarkAbsence = async (row: MatchPlayerStat) => {
+    if (!selectedMatch) return;
+    const supabase = createClient();
+    const content = `Ausencia en partido vs ${selectedMatch.opponent_name}`;
+
+    const { data, error } = await supabase
+      .from('player_notes')
+      .insert({
+        player_id: row.player_id,
+        author_id: currentAdminId,
+        match_id: selectedMatch.id,
+        note_type: 'absence',
+        content,
+        visibility: absenceVisibility,
+        is_active: true,
+      })
+      .select('*, author:profiles!player_notes_author_id_fkey(id, gamertag)')
+      .single();
+
+    if (error) {
+      onNotify(`Error: ${error.message}`);
+      return;
+    }
+
+    onNoteCreated(data as PlayerNote);
+    void notifyDiscord({
+      type: 'staff_note',
+      staffPayload: {
+        playerGamertag: row.player?.gamertag || 'Jugador',
+        noteTypeLabel: 'Ausencia a partido',
+        content,
+        visibility: absenceVisibility,
+      },
+    });
+    onNotify(
+      `Ausencia registrada (${
+        absenceVisibility === 'public' ? 'Pública' : 'Privada'
+      }) para ${row.player?.gamertag || 'el jugador'}.`
+    );
   };
 
   return (
@@ -1026,6 +1076,11 @@ export function MatchesAdminPanel({
                     {approvedPlayers.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.gamertag} ({p.primary_position})
+                        {p.disciplinary_status === 'sanctioned'
+                          ? ' · [SANCIONADO]'
+                          : p.disciplinary_status === 'watch'
+                          ? ' · [OBSERVACIÓN]'
+                          : ''}
                       </option>
                     ))}
                   </select>
@@ -1071,30 +1126,60 @@ export function MatchesAdminPanel({
                   Aún no hay jugadores convocados en este partido.
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-2">
-                  {lineup.map((row) => (
-                    <div
-                      key={row.id}
-                      className="flex items-center gap-2 rounded-full border border-white/15 bg-[#07080b] px-3.5 py-1.5 text-xs"
-                    >
-                      <span className="font-tabular font-semibold text-[#4f8bff]">
-                        {row.pitch_position}
-                      </span>
-                      <span className="font-medium text-white">
-                        {row.player?.gamertag || 'Jugador'}
-                      </span>
-                      <span className="text-[11px] text-zinc-500">
-                        ({row.lineup_role === 'starter' ? 'Titular' : 'Sup'})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveFromLineup(row.id)}
-                        className="ml-1 text-zinc-500 transition hover:text-rose-400"
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                    <span>
+                      Si alguien no se presentó, usa el botón de ausencia:
+                    </span>
+                    <label className="inline-flex items-center gap-1.5">
+                      <span>Visibilidad de ausencia:</span>
+                      <select
+                        value={absenceVisibility}
+                        onChange={(e) =>
+                          setAbsenceVisibility(e.target.value as NoteVisibility)
+                        }
+                        className="luxury-input px-2 py-1 text-[11px]"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <option value="private">Privado (Solo Admins)</option>
+                        <option value="public">Público (Visible al jugador)</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {lineup.map((row) => (
+                      <div
+                        key={row.id}
+                        className="flex items-center gap-2 rounded-full border border-white/15 bg-[#07080b] px-3.5 py-1.5 text-xs"
+                      >
+                        <span className="font-tabular font-semibold text-[#4f8bff]">
+                          {row.pitch_position}
+                        </span>
+                        <span className="font-medium text-white">
+                          {row.player?.gamertag || 'Jugador'}
+                        </span>
+                        <span className="text-[11px] text-zinc-500">
+                          ({row.lineup_role === 'starter' ? 'Titular' : 'Sup'})
+                        </span>
+                        <button
+                          type="button"
+                          title="Registrar ausencia a este partido"
+                          onClick={() => handleMarkAbsence(row)}
+                          className="ml-1 inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-300 transition hover:bg-amber-500/20"
+                        >
+                          <AlertTriangle className="h-2.5 w-2.5" />
+                          Ausencia
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveFromLineup(row.id)}
+                          className="ml-0.5 text-zinc-500 transition hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

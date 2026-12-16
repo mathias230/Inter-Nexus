@@ -19,6 +19,7 @@ import type {
   ClubSettings,
   League,
   Match,
+  PlayerNote,
   Profile,
   Trophy,
 } from '@/types/database';
@@ -36,6 +37,8 @@ interface AdminDashboardClientProps {
   initialTrophies: Trophy[];
   initialHistory: ClubHistoryItem[];
   initialSettings: ClubSettings | null;
+  initialNotes: PlayerNote[];
+  lastMatchByPlayer: Record<string, string>;
 }
 
 type AdminTab =
@@ -53,6 +56,8 @@ export function AdminDashboardClient({
   initialTrophies,
   initialHistory,
   initialSettings,
+  initialNotes,
+  lastMatchByPlayer,
 }: AdminDashboardClientProps) {
   const { user, profile, loading } = useAuth();
   const [tab, setTab] = useState<AdminTab>('matches');
@@ -96,6 +101,13 @@ export function AdminDashboardClient({
   if (initialSettings !== prevSettings) {
     setPrevSettings(initialSettings);
     setSettings(initialSettings);
+  }
+
+  const [notes, setNotes] = useState<PlayerNote[]>(initialNotes);
+  const [prevNotes, setPrevNotes] = useState(initialNotes);
+  if (initialNotes !== prevNotes) {
+    setPrevNotes(initialNotes);
+    setNotes(initialNotes);
   }
 
   const [notice, setNotice] = useState<string | null>(null);
@@ -206,6 +218,8 @@ export function AdminDashboardClient({
           setMatches={setMatches}
           leagues={leagues}
           approvedPlayers={approvedPlayers}
+          currentAdminId={user.id}
+          onNoteCreated={(note) => setNotes((prev) => [note, ...prev])}
           onNotify={notify}
         />
       )}
@@ -214,6 +228,10 @@ export function AdminDashboardClient({
         <PlayersAdminPanel
           players={players}
           setPlayers={setPlayers}
+          notes={notes}
+          setNotes={setNotes}
+          lastMatchByPlayer={lastMatchByPlayer}
+          currentAdminId={user.id}
           onNotify={notify}
         />
       )}

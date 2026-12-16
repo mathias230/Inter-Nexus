@@ -61,9 +61,11 @@ function buildConfigResponse(
     webhook_matches_url?: string | null;
     webhook_results_url?: string | null;
     webhook_lineups_url?: string | null;
+    webhook_staff_url?: string | null;
     notify_on_match?: boolean;
     notify_on_result?: boolean;
     notify_on_lineup?: boolean;
+    notify_on_staff?: boolean;
   } | null,
   tableReady: boolean
 ) {
@@ -74,11 +76,13 @@ function buildConfigResponse(
     process.env.DISCORD_WEBHOOK_RESULTS_URL?.trim() || legacyEnv;
   const envLineups =
     process.env.DISCORD_WEBHOOK_LINEUPS_URL?.trim() || legacyEnv;
+  const envStaff = process.env.DISCORD_WEBHOOK_STAFF_URL?.trim() || '';
 
   const legacyDb = row?.discord_webhook_url?.trim() || '';
   const matchesUrl = row?.webhook_matches_url?.trim() || legacyDb || envMatches;
   const resultsUrl = row?.webhook_results_url?.trim() || legacyDb || envResults;
   const lineupsUrl = row?.webhook_lineups_url?.trim() || legacyDb || envLineups;
+  const staffUrl = row?.webhook_staff_url?.trim() || envStaff;
 
   return {
     tableReady,
@@ -98,10 +102,16 @@ function buildConfigResponse(
         preview: maskWebhookUrl(lineupsUrl),
         envConfigured: Boolean(envLineups) && !row?.webhook_lineups_url,
       },
+      staff: {
+        configured: Boolean(staffUrl),
+        preview: maskWebhookUrl(staffUrl),
+        envConfigured: Boolean(envStaff) && !row?.webhook_staff_url,
+      },
     },
     notify_on_match: row?.notify_on_match ?? true,
     notify_on_result: row?.notify_on_result ?? true,
     notify_on_lineup: row?.notify_on_lineup ?? true,
+    notify_on_staff: row?.notify_on_staff ?? true,
   };
 }
 
@@ -130,6 +140,7 @@ export async function PUT(request: Request) {
     { label: 'Partidos Próximos', value: body.webhook_matches_url },
     { label: 'Resultados', value: body.webhook_results_url },
     { label: 'Alineaciones', value: body.webhook_lineups_url },
+    { label: 'Staff / Disciplina', value: body.webhook_staff_url },
   ];
 
   for (const item of urlsToValidate) {
@@ -150,7 +161,7 @@ export async function PUT(request: Request) {
   const { data: current } = await supabase
     .from('club_integrations')
     .select(
-      'webhook_matches_url, webhook_results_url, webhook_lineups_url'
+      'webhook_matches_url, webhook_results_url, webhook_lineups_url, webhook_staff_url'
     )
     .eq('id', 1)
     .maybeSingle();
@@ -182,6 +193,11 @@ export async function PUT(request: Request) {
     body.clearLineups,
     current?.webhook_lineups_url
   );
+  const nextStaff = resolveNext(
+    body.webhook_staff_url,
+    body.clearStaff,
+    current?.webhook_staff_url
+  );
 
   const { data, error } = await supabase
     .from('club_integrations')
@@ -190,6 +206,7 @@ export async function PUT(request: Request) {
       webhook_matches_url: nextMatches,
       webhook_results_url: nextResults,
       webhook_lineups_url: nextLineups,
+      webhook_staff_url: nextStaff,
       notify_on_match:
         typeof body.notify_on_match === 'boolean' ? body.notify_on_match : true,
       notify_on_result:
@@ -200,6 +217,8 @@ export async function PUT(request: Request) {
         typeof body.notify_on_lineup === 'boolean'
           ? body.notify_on_lineup
           : true,
+      notify_on_staff:
+        typeof body.notify_on_staff === 'boolean' ? body.notify_on_staff : true,
     })
     .select('*')
     .single();

@@ -6,6 +6,9 @@ export type LineupRole = 'starter' | 'sub';
 export type TrophyTier = 'gold' | 'silver' | 'special';
 export type MediaType = 'image' | 'video';
 export type GalleryCategory = 'matchday' | 'trophies' | 'highlights' | 'squad' | 'club';
+export type DisciplinaryStatus = 'ok' | 'watch' | 'sanctioned';
+export type NoteVisibility = 'private' | 'public';
+export type PlayerNoteType = 'note' | 'warning' | 'absence' | 'inactivity' | 'praise';
 
 export interface Profile {
   id: string;
@@ -23,8 +26,23 @@ export interface Profile {
   avatar_url: string | null;
   avatar_public_id: string | null;
   is_captain: boolean;
+  disciplinary_status?: DisciplinaryStatus;
+  disciplinary_visibility?: NoteVisibility;
   created_at: string;
   updated_at: string;
+}
+
+export interface PlayerNote {
+  id: string;
+  player_id: string;
+  author_id: string | null;
+  match_id: string | null;
+  note_type: PlayerNoteType;
+  content: string;
+  visibility: NoteVisibility;
+  is_active: boolean;
+  created_at: string;
+  author?: Pick<Profile, 'id' | 'gamertag'> | null;
 }
 
 export interface ClubSettings {

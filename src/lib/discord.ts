@@ -4,9 +4,10 @@ export type DiscordNotifyType =
   | 'match_scheduled'
   | 'match_result'
   | 'match_lineup'
+  | 'staff_note'
   | 'test';
 
-export type DiscordChannelKey = 'matches' | 'results' | 'lineups';
+export type DiscordChannelKey = 'matches' | 'results' | 'lineups' | 'staff';
 
 export interface DiscordNotifyResult {
   sent: boolean;
@@ -290,6 +291,13 @@ export async function notifyDiscord(payload: {
   channel?: DiscordChannelKey;
   matchId?: string;
   manual?: boolean;
+  staffPayload?: {
+    playerGamertag: string;
+    noteTypeLabel: string;
+    content: string;
+    visibility: 'private' | 'public';
+    activeStrikes?: number;
+  };
 }): Promise<DiscordNotifyResult> {
   try {
     const res = await fetch('/api/discord/notify', {

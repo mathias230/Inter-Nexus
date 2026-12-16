@@ -8,6 +8,7 @@ import {
   Loader2,
   Save,
   Send,
+  ShieldAlert,
   Trash2,
   Trophy,
   Users,
@@ -30,10 +31,12 @@ interface DiscordConfigState {
     matches: ChannelConfig;
     results: ChannelConfig;
     lineups: ChannelConfig;
+    staff: ChannelConfig;
   };
   notify_on_match: boolean;
   notify_on_result: boolean;
   notify_on_lineup: boolean;
+  notify_on_staff: boolean;
 }
 
 const DEFAULT_CHANNEL: ChannelConfig = {
@@ -52,6 +55,7 @@ export function DiscordAdminPanel({ onNotify }: DiscordAdminPanelProps) {
     matches: '',
     results: '',
     lineups: '',
+    staff: '',
   });
   const [config, setConfig] = useState<DiscordConfigState>({
     tableReady: true,
@@ -59,10 +63,12 @@ export function DiscordAdminPanel({ onNotify }: DiscordAdminPanelProps) {
       matches: DEFAULT_CHANNEL,
       results: DEFAULT_CHANNEL,
       lineups: DEFAULT_CHANNEL,
+      staff: DEFAULT_CHANNEL,
     },
     notify_on_match: true,
     notify_on_result: true,
     notify_on_lineup: true,
+    notify_on_staff: true,
   });
 
   useEffect(() => {
@@ -91,12 +97,15 @@ export function DiscordAdminPanel({ onNotify }: DiscordAdminPanelProps) {
           webhook_matches_url: inputs.matches.trim() || undefined,
           webhook_results_url: inputs.results.trim() || undefined,
           webhook_lineups_url: inputs.lineups.trim() || undefined,
+          webhook_staff_url: inputs.staff.trim() || undefined,
           clearMatches: clearTarget === 'matches',
           clearResults: clearTarget === 'results',
           clearLineups: clearTarget === 'lineups',
+          clearStaff: clearTarget === 'staff',
           notify_on_match: config.notify_on_match,
           notify_on_result: config.notify_on_result,
           notify_on_lineup: config.notify_on_lineup,
+          notify_on_staff: config.notify_on_staff,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -106,7 +115,7 @@ export function DiscordAdminPanel({ onNotify }: DiscordAdminPanelProps) {
       }
       setConfig((prev) => ({ ...prev, ...data }));
       if (!clearTarget) {
-        setInputs({ matches: '', results: '', lineups: '' });
+        setInputs({ matches: '', results: '', lineups: '', staff: '' });
       }
       onNotify(
         clearTarget
@@ -145,7 +154,11 @@ export function DiscordAdminPanel({ onNotify }: DiscordAdminPanelProps) {
     title: string;
     subtitle: string;
     toggleLabel: string;
-    toggleKey: 'notify_on_match' | 'notify_on_result' | 'notify_on_lineup';
+    toggleKey:
+      | 'notify_on_match'
+      | 'notify_on_result'
+      | 'notify_on_lineup'
+      | 'notify_on_staff';
     accent: string;
     icon: typeof CalendarClock;
   }[] = [
@@ -179,6 +192,16 @@ export function DiscordAdminPanel({ onNotify }: DiscordAdminPanelProps) {
       accent: 'text-[#d4bf92]',
       icon: Users,
     },
+    {
+      key: 'staff',
+      title: '4. Canal de Staff / Disciplina',
+      subtitle:
+        'Avisa al cuerpo técnico cuando se registra una advertencia, strike o ausencia.',
+      toggleLabel: 'Avisar al registrar advertencias o faltas',
+      toggleKey: 'notify_on_staff',
+      accent: 'text-rose-400',
+      icon: ShieldAlert,
+    },
   ];
 
   return (
@@ -203,7 +226,7 @@ export function DiscordAdminPanel({ onNotify }: DiscordAdminPanelProps) {
         )}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2">
         {channelCards.map((card) => {
           const Icon = card.icon;
           const info = config.channels[card.key];

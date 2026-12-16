@@ -117,6 +117,42 @@ create table if not exists public.club_integrations (
 alter table public.club_integrations add column if not exists webhook_matches_url text;
 alter table public.club_integrations add column if not exists webhook_results_url text;
 alter table public.club_integrations add column if not exists webhook_lineups_url text;
+alter table public.club_integrations add column if not exists webhook_staff_url text;
+alter table public.club_integrations add column if not exists notify_on_staff boolean not null default true;
+
+-- 5. Disciplina y Notas de Jugadores (Público o Privado)
+alter table public.profiles
+  add column if not exists disciplinary_status text not null default 'ok'
+  check (disciplinary_status in ('ok', 'watch', 'sanctioned'));
+
+alter table public.profiles
+  add column if not exists disciplinary_visibility text not null default 'private'
+  check (disciplinary_visibility in ('private', 'public'));
+
+create table if not exists public.player_notes (
+  id uuid primary key default gen_random_uuid(),
+  player_id uuid not null references public.profiles(id) on delete cascade,
+  author_id uuid references public.profiles(id) on delete set null,
+  match_id uuid references public.matches(id) on delete set null,
+  note_type text not null default 'note' check (note_type in ('note', 'warning', 'absence', 'inactivity', 'praise')),
+  content text not null,
+  visibility text not null default 'private' check (visibility in ('private', 'public')),
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.player_notes enable row level security;
+
+drop policy if exists "Admins can manage player_notes" on public.player_notes;
+create policy "Admins can manage player_notes"
+  on public.player_notes for all
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Players can read own public notes" on public.player_notes;
+create policy "Players can read own public notes"
+  on public.player_notes for select
+  using (auth.uid() = player_id and visibility = 'public');
 
 drop trigger if exists trg_club_integrations_updated_at on public.club_integrations;
 create trigger trg_club_integrations_updated_at
@@ -145,7 +181,8 @@ declare
     'match_player_stats',
     'trophies',
     'club_history',
-    'media_gallery'
+    'media_gallery',
+    'player_notes'
   ];
 begin
   foreach tbl in array tables loop
