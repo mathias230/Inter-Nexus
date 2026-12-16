@@ -41,7 +41,7 @@ export function ClubCrest({
           width={px}
           height={px}
           priority={size === 'xl' || size === 'sm'}
-          className="h-full w-full scale-[1.06] object-cover"
+          className="h-full w-full translate-y-[5%] scale-[1.12] object-cover"
         />
       </div>
     </div>

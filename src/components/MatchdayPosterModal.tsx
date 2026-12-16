@@ -169,7 +169,8 @@ function drawCircularCrest(
   radius: number,
   img: HTMLImageElement | null,
   fallbackText: string,
-  ringColor: string
+  ringColor: string,
+  yOffsetRatio = 0
 ) {
   ctx.save();
   ctx.beginPath();
@@ -190,13 +191,13 @@ function drawCircularCrest(
     ctx.beginPath();
     ctx.arc(cx, cy, radius - 3, 0, Math.PI * 2);
     ctx.clip();
-    const scale = Math.max(
-      (radius * 2) / img.width,
-      (radius * 2) / img.height
-    );
+    const zoom = yOffsetRatio !== 0 ? 1.12 : 1;
+    const scale =
+      Math.max((radius * 2) / img.width, (radius * 2) / img.height) * zoom;
     const drawW = img.width * scale;
     const drawH = img.height * scale;
-    ctx.drawImage(img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+    const offsetY = radius * 2 * yOffsetRatio;
+    ctx.drawImage(ctx ? img : img, cx - drawW / 2, cy - drawH / 2 + offsetY, drawW, drawH);
   } else {
     ctx.fillStyle = '#d4d4d8';
     ctx.font = '600 42px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
@@ -409,14 +410,14 @@ export function MatchdayPosterModal({
         ctx.lineTo(W - 76, 152);
         ctx.stroke();
 
-        drawCircularCrest(ctx, 410, 355, 118, leftTeam.img, leftTeam.short, leftTeam.ring);
+        drawCircularCrest(ctx, 410, 355, 118, leftTeam.img, leftTeam.short, leftTeam.ring, match.is_home ? 0.05 : 0);
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(leftTeam.role, 410, 515);
         drawFittedTeamName(ctx, leftTeam.name, 410, 565, 480, 48);
 
-        drawCircularCrest(ctx, 1190, 355, 118, rightTeam.img, rightTeam.short, rightTeam.ring);
+        drawCircularCrest(ctx, 1190, 355, 118, rightTeam.img, rightTeam.short, rightTeam.ring, match.is_home ? 0 : 0.05);
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
@@ -515,7 +516,8 @@ export function MatchdayPosterModal({
           crestRadius,
           leftTeam.img,
           leftTeam.short,
-          leftTeam.ring
+          leftTeam.ring,
+          match.is_home ? 0.05 : 0
         );
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
@@ -549,7 +551,8 @@ export function MatchdayPosterModal({
           crestRadius,
           rightTeam.img,
           rightTeam.short,
-          rightTeam.ring
+          rightTeam.ring,
+          match.is_home ? 0 : 0.05
         );
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
