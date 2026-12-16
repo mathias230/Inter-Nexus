@@ -1,7 +1,23 @@
-import type { MatchPlayerStat, PlayerCareerAggregates } from '@/types/database';
+import type { PlayerCareerAggregates } from '@/types/database';
+
+export interface StatRowForAggregation {
+  player_id?: string;
+  rating: number | null;
+  pass_accuracy: number;
+  goals: number;
+  assists: number;
+  shots: number;
+  dribbles: number;
+  tackles: number;
+  interceptions: number;
+  saves: number;
+  yellow_cards: number;
+  red_cards: number;
+  is_mvp: boolean;
+}
 
 export function aggregatePlayerStats(
-  rows: MatchPlayerStat[]
+  rows: StatRowForAggregation[]
 ): PlayerCareerAggregates {
   if (!rows.length) {
     return {

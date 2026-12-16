@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createPublicSupabaseClient } from '@/lib/supabase/server';
 import { HomeView } from '@/components/HomeView';
 import { SupabaseSetupNotice } from '@/components/SupabaseSetupNotice';
 import type {
@@ -9,10 +9,10 @@ import type {
   Trophy,
 } from '@/types/database';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function HomePage() {
-  const supabase = await createServerSupabaseClient();
+  const supabase = createPublicSupabaseClient();
   if (!supabase) {
     return <SupabaseSetupNotice />;
   }
@@ -29,13 +29,13 @@ export default async function HomePage() {
     supabase.from('club_settings').select('*').eq('id', 1).maybeSingle(),
     supabase
       .from('matches')
-      .select('*, league:leagues(*)')
+      .select('*, league:leagues(id, name)')
       .in('status', ['scheduled', 'live'])
       .order('scheduled_at', { ascending: true })
       .limit(1),
     supabase
       .from('matches')
-      .select('*, league:leagues(*)')
+      .select('*, league:leagues(id, name)')
       .eq('status', 'finished')
       .order('scheduled_at', { ascending: false })
       .limit(4),
@@ -50,7 +50,7 @@ export default async function HomePage() {
       .order('awarded_date', { ascending: false }),
     supabase
       .from('media_gallery')
-      .select('*')
+      .select('id, title, category, media_type, url, featured, created_at')
       .order('featured', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(6),

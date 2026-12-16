@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { triggerRevalidate } from '@/lib/revalidate';
 import { POSITIONS } from '@/lib/formations';
 import type {
   Match,
@@ -95,6 +96,7 @@ export function PlayerProfileClient({
       setPlayer(data as Profile);
       setEditing(false);
       await refreshProfile();
+      await triggerRevalidate([`/players/${player.id}`, '/squad']);
       router.refresh();
     } catch (err) {
       setError(

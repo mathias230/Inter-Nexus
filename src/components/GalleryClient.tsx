@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { triggerRevalidate } from '@/lib/revalidate';
 import type { GalleryCategory, MediaGalleryItem } from '@/types/database';
 import { useAuth } from './AuthProvider';
 import { CloudinaryUploader } from './CloudinaryUploader';
@@ -105,6 +106,7 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
         public_id: '',
         featured: false,
       });
+      await triggerRevalidate(['/', '/gallery']);
       router.refresh();
     } catch (err) {
       setError(
@@ -124,6 +126,7 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
     if (!delErr) {
       setItems((prev) => prev.filter((x) => x.id !== item.id));
       if (lightbox?.id === item.id) setLightbox(null);
+      void triggerRevalidate(['/', '/gallery']);
     }
   };
 

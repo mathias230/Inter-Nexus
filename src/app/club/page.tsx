@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createPublicSupabaseClient } from '@/lib/supabase/server';
 import { ClubShowcase } from '@/components/ClubShowcase';
 import { SupabaseSetupNotice } from '@/components/SupabaseSetupNotice';
 import type {
@@ -8,10 +8,10 @@ import type {
   Trophy,
 } from '@/types/database';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function ClubPage() {
-  const supabase = await createServerSupabaseClient();
+  const supabase = createPublicSupabaseClient();
   if (!supabase) {
     return <SupabaseSetupNotice />;
   }

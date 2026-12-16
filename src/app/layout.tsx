@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import { AccountStatusBanner } from '@/components/AccountStatusBanner';
+import { FontLoader } from '@/components/FontLoader';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { SerpentBackdrop } from '@/components/SerpentBackdrop';
@@ -19,20 +20,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className="dark h-full antialiased">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className="relative flex min-h-full flex-col bg-[#07080b] text-[#f4f4f6]">
+        <FontLoader />
         <AuthProvider>
           <SerpentBackdrop />
           <Navbar />

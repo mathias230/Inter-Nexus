@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { triggerRevalidate } from '@/lib/revalidate';
 import type { Match, MatchPlayerStat } from '@/types/database';
 import { useAuth } from './AuthProvider';
 import { ClubCrest } from './ClubCrest';
@@ -177,6 +178,7 @@ export function MatchDetailClient({
       );
       setEditingRow(null);
       setSaveMessage('Estadísticas guardadas correctamente en Supabase.');
+      await triggerRevalidate([`/matches/${match.id}`, `/players/${editingRow.player_id}`, '/squad']);
       router.refresh();
     } catch (err) {
       setSaveError(

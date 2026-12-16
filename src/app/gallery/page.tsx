@@ -1,12 +1,12 @@
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createPublicSupabaseClient } from '@/lib/supabase/server';
 import { GalleryClient } from '@/components/GalleryClient';
 import { SupabaseSetupNotice } from '@/components/SupabaseSetupNotice';
 import type { MediaGalleryItem } from '@/types/database';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function GalleryPage() {
-  const supabase = await createServerSupabaseClient();
+  const supabase = createPublicSupabaseClient();
   if (!supabase) {
     return <SupabaseSetupNotice />;
   }

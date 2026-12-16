@@ -21,6 +21,7 @@ import type {
   Profile,
   Trophy,
 } from '@/types/database';
+import { triggerRevalidate } from '@/lib/revalidate';
 import { useAuth } from './AuthProvider';
 import { PlayersAdminPanel } from './admin/PlayersAdminPanel';
 import { MatchesAdminPanel } from './admin/MatchesAdminPanel';
@@ -87,6 +88,9 @@ export function AdminDashboardClient({
 
   const notify = (msg: string) => {
     setNotice(msg);
+    if (!msg.startsWith('Error') && !msg.startsWith('No se pudo') && !msg.startsWith('Ese jugador')) {
+      void triggerRevalidate(['/', '/matches', '/squad', '/club', '/gallery']);
+    }
     setTimeout(() => setNotice(null), 4000);
   };
 

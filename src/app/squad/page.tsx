@@ -1,17 +1,16 @@
-import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { aggregatePlayerStats } from '@/lib/stats';
+import { createPublicSupabaseClient } from '@/lib/supabase/server';
+import {
+  aggregatePlayerStats,
+  type StatRowForAggregation,
+} from '@/lib/stats';
 import { SquadView } from '@/components/SquadView';
 import { SupabaseSetupNotice } from '@/components/SupabaseSetupNotice';
-import type {
-  MatchPlayerStat,
-  PlayerCareerAggregates,
-  Profile,
-} from '@/types/database';
+import type { PlayerCareerAggregates, Profile } from '@/types/database';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function SquadPage() {
-  const supabase = await createServerSupabaseClient();
+  const supabase = createPublicSupabaseClient();
   if (!supabase) {
     return <SupabaseSetupNotice />;
   }
@@ -26,15 +25,18 @@ export default async function SquadPage() {
       .order('gamertag', { ascending: true }),
     supabase
       .from('match_player_stats')
-      .select('*, match:matches!inner(status)')
+      .select(
+        'player_id, rating, pass_accuracy, goals, assists, shots, dribbles, tackles, interceptions, saves, yellow_cards, red_cards, is_mvp, match:matches!inner(status)'
+      )
       .eq('match.status', 'finished'),
   ]);
 
   const players = (playersRes.data as Profile[]) ?? [];
-  const allStats = (statsRes.data as MatchPlayerStat[]) ?? [];
+  const allStats = (statsRes.data as StatRowForAggregation[] | null) ?? [];
 
-  const grouped: Record<string, MatchPlayerStat[]> = {};
+  const grouped: Record<string, StatRowForAggregation[]> = {};
   for (const row of allStats) {
+    if (!row.player_id) continue;
     if (!grouped[row.player_id]) grouped[row.player_id] = [];
     grouped[row.player_id].push(row);
   }

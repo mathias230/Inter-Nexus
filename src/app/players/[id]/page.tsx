@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createPublicSupabaseClient } from '@/lib/supabase/server';
 import { aggregatePlayerStats } from '@/lib/stats';
 import { PlayerProfileClient } from '@/components/PlayerProfileClient';
 import { SupabaseSetupNotice } from '@/components/SupabaseSetupNotice';
 import type { Match, MatchPlayerStat, Profile } from '@/types/database';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function PlayerProfilePage({
   params,
@@ -13,7 +13,7 @@ export default async function PlayerProfilePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createServerSupabaseClient();
+  const supabase = createPublicSupabaseClient();
   if (!supabase) {
     return <SupabaseSetupNotice />;
   }
@@ -31,7 +31,8 @@ export default async function PlayerProfilePage({
     notFound();
   }
 
-  const rawStats = (statsRes.data as (MatchPlayerStat & { match?: Match | null })[]) ?? [];
+  const rawStats =
+    (statsRes.data as (MatchPlayerStat & { match?: Match | null })[]) ?? [];
   const finishedStats = rawStats.filter((s) => s.match?.status === 'finished');
   const aggregates = aggregatePlayerStats(finishedStats);
 

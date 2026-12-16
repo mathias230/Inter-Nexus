@@ -1,10 +1,10 @@
 import { notFound } from 'next/navigation';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createPublicSupabaseClient } from '@/lib/supabase/server';
 import { MatchDetailClient } from '@/components/MatchDetailClient';
 import { SupabaseSetupNotice } from '@/components/SupabaseSetupNotice';
 import type { Match, MatchPlayerStat } from '@/types/database';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 
 export default async function MatchDetailPage({
   params,
@@ -12,7 +12,7 @@ export default async function MatchDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createServerSupabaseClient();
+  const supabase = createPublicSupabaseClient();
   if (!supabase) {
     return <SupabaseSetupNotice />;
   }
