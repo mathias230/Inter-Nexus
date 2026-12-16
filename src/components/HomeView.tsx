@@ -191,7 +191,7 @@ export function HomeView({
 
         {leagues.length === 0 ? (
           <div className="editorial-card p-8 text-center text-xs text-zinc-500">
-            Aún no hay ligas registradas en Supabase.
+            Aún no hay ligas registradas.
           </div>
         ) : leagues.length === 1 ? (
           <div className="editorial-card editorial-card-hover flex flex-col justify-between gap-6 p-5 sm:p-6 md:flex-row md:items-center">
@@ -488,8 +488,7 @@ export function HomeView({
         {featuredMedia.length === 0 ? (
           <div className="editorial-card flex flex-wrap items-center justify-between gap-4 p-6">
             <p className="text-xs text-zinc-400">
-              Sube fotos y videos del club desde la Galería (alojados en
-              Cloudinary).
+              Sube fotos y videos del club desde la Galería.
             </p>
             <Link href="/gallery" className="pill-outline px-4 py-2 text-xs">
               Ir a Galería

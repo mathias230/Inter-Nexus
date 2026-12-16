@@ -35,7 +35,7 @@ export async function uploadToCloudinary(
     const errBody = await signRes.json().catch(() => ({}));
     throw new Error(
       errBody.error ||
-        'No se pudo autorizar la subida a Cloudinary. Revisa las variables de entorno.'
+        'No se pudo autorizar la subida del archivo.'
     );
   }
 
@@ -75,14 +75,14 @@ export async function uploadToCloudinary(
         if (xhr.status >= 200 && xhr.status < 300) {
           resolve(json);
         } else {
-          reject(new Error(json?.error?.message || 'Error al subir archivo a Cloudinary'));
+          reject(new Error(json?.error?.message || 'Error al subir el archivo'));
         }
       } catch {
-        reject(new Error('Respuesta inválida de Cloudinary'));
+        reject(new Error('Respuesta inválida del servidor multimedia'));
       }
     };
 
-    xhr.onerror = () => reject(new Error('Error de red al conectar con Cloudinary'));
+    xhr.onerror = () => reject(new Error('Error de red al subir el archivo'));
     xhr.send(formData);
   });
 

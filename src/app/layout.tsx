@@ -6,6 +6,7 @@ import { FontLoader } from '@/components/FontLoader';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { SerpentBackdrop } from '@/components/SerpentBackdrop';
+import { RealtimeSync } from '@/components/RealtimeSync';
 
 export const metadata: Metadata = {
   title: 'InterXI FC · Milano Eternal | Clubes Pro',
@@ -28,6 +29,7 @@ export default function RootLayout({
       <body className="relative flex min-h-full flex-col bg-[#07080b] text-[#f4f4f6]">
         <FontLoader />
         <AuthProvider>
+          <RealtimeSync />
           <SerpentBackdrop />
           <Navbar />
           <main className="relative z-10 w-full flex-1 overflow-x-clip pt-16 sm:pt-20">

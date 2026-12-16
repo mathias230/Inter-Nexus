@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -15,6 +15,12 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { triggerRevalidate } from '@/lib/revalidate';
+import {
+  fetchTakenJerseys,
+  findJerseyConflict,
+  translateJerseyDbError,
+  type TakenJersey,
+} from '@/lib/jerseys';
 import { POSITIONS } from '@/lib/formations';
 import type {
   Match,
@@ -44,9 +50,37 @@ export function PlayerProfileClient({
   const router = useRouter();
   const { user, profile: currentUserProfile, refreshProfile } = useAuth();
   const [player, setPlayer] = useState<Profile>(initialPlayer);
+  const [prevInitialPlayer, setPrevInitialPlayer] = useState(initialPlayer);
+  if (initialPlayer !== prevInitialPlayer) {
+    setPrevInitialPlayer(initialPlayer);
+    setPlayer(initialPlayer);
+  }
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [takenJerseys, setTakenJerseys] = useState<TakenJersey[]>([]);
+
+  useEffect(() => {
+    if (!editing) return;
+    let active = true;
+    const loadJerseys = async () => {
+      const taken = await fetchTakenJerseys();
+      if (active) setTakenJerseys(taken);
+    };
+    void loadJerseys();
+
+    const onRealtime = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ table?: string }>).detail;
+      if (detail?.table === 'profiles') {
+        void loadJerseys();
+      }
+    };
+    window.addEventListener('interxi:realtime', onRealtime);
+    return () => {
+      active = false;
+      window.removeEventListener('interxi:realtime', onRealtime);
+    };
+  }, [editing]);
 
   const isSelf = user?.id === player.id;
   const isAdmin =
@@ -67,11 +101,30 @@ export function PlayerProfileClient({
     avatar_public_id: player.avatar_public_id ?? '',
   });
 
+  const jerseyConflict = findJerseyConflict(
+    takenJerseys,
+    form.jersey_number,
+    player.id
+  );
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
+      const latestTaken = await fetchTakenJerseys();
+      setTakenJerseys(latestTaken);
+      const conflict = findJerseyConflict(
+        latestTaken,
+        form.jersey_number,
+        player.id
+      );
+      if (conflict) {
+        throw new Error(
+          `El dorsal #${form.jersey_number} ya está ocupado por ${conflict.owner_gamertag}. Elige otro número.`
+        );
+      }
+
       const supabase = createClient();
       const { data, error: updateErr } = await supabase
         .from('profiles')
@@ -91,7 +144,7 @@ export function PlayerProfileClient({
         .select('*')
         .single();
 
-      if (updateErr) throw new Error(updateErr.message);
+      if (updateErr) throw new Error(translateJerseyDbError(updateErr.message));
 
       setPlayer(data as Profile);
       setEditing(false);
@@ -100,7 +153,9 @@ export function PlayerProfileClient({
       router.refresh();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No se pudo actualizar el perfil.'
+        err instanceof Error
+          ? translateJerseyDbError(err.message)
+          : 'No se pudo actualizar el perfil.'
       );
     } finally {
       setSaving(false);
@@ -293,17 +348,37 @@ export function PlayerProfileClient({
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs text-zinc-400">Dorsal (1-99)</span>
+              <span className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                <span>Dorsal (1-99)</span>
+                {form.jersey_number >= 1 && form.jersey_number <= 99 && (
+                  <span
+                    className={
+                      jerseyConflict
+                        ? 'font-medium text-rose-400'
+                        : 'font-medium text-emerald-400'
+                    }
+                  >
+                    {jerseyConflict ? 'Ocupado' : 'Disponible'}
+                  </span>
+                )}
+              </span>
               <input
                 type="number"
                 min={1}
                 max={99}
-                value={form.jersey_number}
+                value={form.jersey_number || ''}
                 onChange={(e) =>
                   setForm({ ...form, jersey_number: Number(e.target.value) })
                 }
-                className="luxury-input font-tabular px-3 py-2 text-sm"
+                className={`luxury-input font-tabular px-3 py-2 text-sm ${
+                  jerseyConflict ? 'border-rose-500/60 focus:border-rose-400' : ''
+                }`}
               />
+              {jerseyConflict && (
+                <span className="text-[11px] text-rose-400">
+                  Ocupado por {jerseyConflict.owner_gamertag}. No se puede guardar con este número.
+                </span>
+              )}
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-xs text-zinc-400">Posición Principal</span>
@@ -386,7 +461,7 @@ export function PlayerProfileClient({
           <CloudinaryUploader
             folder="interxi-fc/avatars"
             accept="image/*"
-            label="Subir foto de perfil a Cloudinary"
+            label="Subir foto de perfil"
             helperText="JPG, PNG o WEBP recomendado"
             currentUrl={form.avatar_url || null}
             onUploaded={(res) =>
@@ -407,8 +482,8 @@ export function PlayerProfileClient({
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={saving}
-              className="pill-primary w-full px-6 py-2.5 text-xs sm:w-auto"
+              disabled={saving || Boolean(jerseyConflict)}
+              className="pill-primary w-full px-6 py-2.5 text-xs disabled:opacity-60 sm:w-auto"
             >
               <Save className="h-3.5 w-3.5" />
               {saving ? 'Guardando...' : 'Guardar Cambios'}

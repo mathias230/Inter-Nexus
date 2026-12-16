@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Check, Crown, Shield, Trash2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { translateJerseyDbError } from '@/lib/jerseys';
 import { POSITIONS } from '@/lib/formations';
 import type { Profile } from '@/types/database';
 
@@ -21,6 +22,22 @@ export function PlayersAdminPanel({
 
   const updatePlayer = async (id: string, patch: Partial<Profile>) => {
     setBusyId(id);
+    if (typeof patch.jersey_number === 'number') {
+      const takenBy = players.find(
+        (other) =>
+          other.id !== id &&
+          other.status !== 'rejected' &&
+          other.jersey_number === patch.jersey_number
+      );
+      if (takenBy) {
+        setBusyId(null);
+        onNotify(
+          `Error: El dorsal #${patch.jersey_number} ya está ocupado por ${takenBy.gamertag}.`
+        );
+        return false;
+      }
+    }
+
     const supabase = createClient();
     const { data, error } = await supabase
       .from('profiles')
@@ -31,12 +48,13 @@ export function PlayersAdminPanel({
 
     setBusyId(null);
     if (error) {
-      onNotify(`Error: ${error.message}`);
-      return;
+      onNotify(`Error: ${translateJerseyDbError(error.message)}`);
+      return false;
     }
 
     setPlayers((prev) => prev.map((p) => (p.id === id ? (data as Profile) : p)));
-    onNotify('Jugador actualizado en Supabase.');
+    onNotify('Jugador actualizado.');
+    return true;
   };
 
   const deletePlayer = async (id: string) => {
@@ -163,14 +181,29 @@ export function PlayersAdminPanel({
                   </td>
                   <td className="px-2 py-3">
                     <input
+                      key={`${p.id}-${p.jersey_number ?? 'none'}`}
                       type="number"
                       min={1}
                       max={99}
                       defaultValue={p.jersey_number ?? ''}
-                      onBlur={(e) => {
-                        const val = Number(e.target.value);
+                      onBlur={async (e) => {
+                        const raw = e.target.value.trim();
+                        if (!raw) return;
+                        const val = Number(raw);
                         if (val >= 1 && val <= 99 && val !== p.jersey_number) {
-                          updatePlayer(p.id, { jersey_number: val });
+                          const ok = await updatePlayer(p.id, { jersey_number: val });
+                          if (!ok) {
+                            e.target.value =
+                              p.jersey_number !== null ? String(p.jersey_number) : '';
+                          }
+                        } else if (val < 1 || val > 99) {
+                          e.target.value =
+                            p.jersey_number !== null ? String(p.jersey_number) : '';
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.currentTarget.blur();
                         }
                       }}
                       className="luxury-input font-tabular w-16 px-2.5 py-1.5 text-xs"

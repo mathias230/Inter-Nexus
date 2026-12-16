@@ -33,6 +33,11 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
   const router = useRouter();
   const { user, profile } = useAuth();
   const [items, setItems] = useState<MediaGalleryItem[]>(initialItems);
+  const [prevInitialItems, setPrevInitialItems] = useState(initialItems);
+  if (initialItems !== prevInitialItems) {
+    setPrevInitialItems(initialItems);
+    setItems(initialItems);
+  }
   const [category, setCategory] = useState<'all' | GalleryCategory>('all');
   const [mediaFilter, setMediaFilter] = useState<'all' | 'image' | 'video'>(
     'all'
@@ -68,7 +73,7 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newItem.url || !newItem.public_id) {
-      setError('Primero sube una foto o video a Cloudinary.');
+      setError('Primero sube una foto o video.');
       return;
     }
 
@@ -110,7 +115,7 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
       router.refresh();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Error al guardar en Supabase.'
+        err instanceof Error ? err.message : 'Error al guardar la publicación.'
       );
     } finally {
       setSaving(false);
@@ -135,7 +140,7 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
       <div className="flex flex-col justify-between gap-4 border-b border-white/[0.07] pb-6 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">
-            Archivo Visual · Cloudinary
+            Archivo Visual · Club
           </p>
           <h1 className="mt-1 text-3xl font-light text-white sm:text-4xl">
             Galería de Fotos y Videos
@@ -368,7 +373,7 @@ export function GalleryClient({ initialItems }: GalleryClientProps) {
               <CloudinaryUploader
                 folder="interxi-fc/gallery"
                 accept="image/*,video/*"
-                label="Selecciona foto o video para subir a Cloudinary"
+                label="Selecciona foto o video"
                 onUploaded={(res) =>
                   setNewItem((prev) => ({
                     ...prev,

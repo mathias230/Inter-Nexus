@@ -7,12 +7,14 @@ import {
   Lock,
   Plus,
   Save,
+  Send,
   Trash2,
   Unlock,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { notifyDiscord } from '@/lib/discord';
 import { FORMATIONS, getFormationSlots } from '@/lib/formations';
 import type {
   League,
@@ -105,6 +107,7 @@ export function MatchesAdminPanel({
     venue: 'Estadio Milano Eternal · EA FC Clubs',
   }));
   const [creating, setCreating] = useState(false);
+  const [sendingDiscord, setSendingDiscord] = useState(false);
 
   const selectedMatch = matches.find((m) => m.id === selectedMatchId) ?? null;
   const [editMatch, setEditMatch] = useState<EditMatchForm>(() =>
@@ -185,12 +188,24 @@ export function MatchesAdminPanel({
       opponent_logo_url: '',
       opponent_logo_public_id: '',
     }));
-    onNotify('Partido creado en Supabase.');
+
+    const discordRes = await notifyDiscord({
+      type: 'match_scheduled',
+      matchId: created.id,
+    });
+    if (discordRes.sent) {
+      onNotify('Partido programado y anunciado en Discord.');
+    } else if (discordRes.error) {
+      onNotify(`Partido programado (aviso Discord pendiente: ${discordRes.error}).`);
+    } else {
+      onNotify('Partido programado correctamente.');
+    }
   };
 
   const handleSaveMatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedMatch) return;
+    const wasFinished = selectedMatch.status === 'finished';
     const supabase = createClient();
 
     const scheduledIso = editMatch.scheduled_local
@@ -248,7 +263,48 @@ export function MatchesAdminPanel({
       prev.map((m) => (m.id === selectedMatch.id ? updated : m))
     );
     setEditMatch(buildEditMatchState(updated));
-    onNotify('Partido, marcador y telemetría actualizados en Supabase.');
+
+    if (updated.status === 'finished' && !wasFinished) {
+      const discordRes = await notifyDiscord({
+        type: 'match_result',
+        matchId: updated.id,
+      });
+      if (discordRes.sent) {
+        onNotify('Resultado guardado y publicado en Discord.');
+        return;
+      }
+      if (discordRes.error) {
+        onNotify(`Partido actualizado (Discord: ${discordRes.error}).`);
+        return;
+      }
+    }
+    onNotify('Partido, marcador y telemetría actualizados.');
+  };
+
+  const handlePublishDiscord = async (
+    type: 'match_result' | 'match_lineup' | 'match_scheduled'
+  ) => {
+    if (!selectedMatch) return;
+    setSendingDiscord(true);
+    const res = await notifyDiscord({
+      type,
+      matchId: selectedMatch.id,
+      manual: true,
+    });
+    setSendingDiscord(false);
+    if (res.sent) {
+      onNotify(
+        type === 'match_lineup'
+          ? 'Alineación publicada en Discord.'
+          : type === 'match_result'
+          ? 'Resultado, goles, asistencias y MVP publicados en Discord.'
+          : 'Anuncio del partido enviado a Discord.'
+      );
+    } else {
+      onNotify(
+        `Error: ${res.error || res.reason || 'Configura primero tu Webhook en la pestaña Discord.'}`
+      );
+    }
   };
 
   const handleDeleteMatch = async (id: string) => {
@@ -426,7 +482,7 @@ export function MatchesAdminPanel({
         <CloudinaryUploader
           folder="interxi-fc/opponents"
           accept="image/*"
-          label="Escudo del club rival (Opcional · Cloudinary)"
+          label="Escudo del club rival (Opcional)"
           currentUrl={newMatch.opponent_logo_url || null}
           onUploaded={(res) =>
             setNewMatch((prev) => ({
@@ -887,7 +943,7 @@ export function MatchesAdminPanel({
                 <CloudinaryUploader
                   folder="interxi-fc/opponents"
                   accept="image/*"
-                  label="Escudo del club rival (Cloudinary)"
+                  label="Escudo del club rival"
                   currentUrl={editMatch.opponent_logo_url || null}
                   onUploaded={(res) =>
                     setEditMatch((prev) => ({
@@ -901,7 +957,7 @@ export function MatchesAdminPanel({
                 <CloudinaryUploader
                   folder="interxi-fc/highlights"
                   accept="video/*"
-                  label="Video resumen del partido (Cloudinary)"
+                  label="Video resumen del partido"
                   currentUrl={editMatch.highlights_video_url || null}
                   currentType="video"
                   onUploaded={(res) =>
@@ -914,7 +970,18 @@ export function MatchesAdminPanel({
                 />
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {editMatch.status === 'finished' && (
+                  <button
+                    type="button"
+                    disabled={sendingDiscord}
+                    onClick={() => handlePublishDiscord('match_result')}
+                    className="pill-outline px-4 py-2 text-xs disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5 text-[#4f8bff]" />
+                    Publicar Resultado en Discord
+                  </button>
+                )}
                 <button type="submit" className="pill-primary px-5 py-2 text-xs">
                   <Save className="h-3.5 w-3.5" /> Guardar Partido
                 </button>
@@ -923,14 +990,26 @@ export function MatchesAdminPanel({
 
             {/* LINEUP BUILDER */}
             <div className="editorial-card space-y-4 p-5">
-              <div>
-                <h4 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wider text-[#4f8bff]">
-                  <Users className="h-4 w-4" />
-                  Alineación del Partido (Convocados)
-                </h4>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Los jugadores que añadas aquí serán los únicos que puedan subir/editar sus propias estadísticas cuando el partido esté Finalizado y Abierto.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h4 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wider text-[#4f8bff]">
+                    <Users className="h-4 w-4" />
+                    Alineación del Partido (Convocados)
+                  </h4>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    Los jugadores que añadas aquí serán los únicos que puedan subir/editar sus propias estadísticas cuando el partido esté Finalizado y Abierto.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={lineup.length === 0 || sendingDiscord}
+                  onClick={() => handlePublishDiscord('match_lineup')}
+                  className="pill-outline shrink-0 px-4 py-2 text-xs disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5 text-[#d4bf92]" />
+                  Publicar Alineación en Discord ({lineup.length})
+                </button>
               </div>
 
               {approvedPlayers.length === 0 ? (

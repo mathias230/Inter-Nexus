@@ -65,7 +65,7 @@ export function ClubShowcase({
 
         {trophies.length === 0 ? (
           <div className="editorial-card p-8 text-sm text-zinc-500">
-            Aún no hay trofeos registrados en Supabase.
+            Aún no hay trofeos registrados.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -222,7 +222,7 @@ export function ClubShowcase({
 
         {history.length === 0 ? (
           <div className="editorial-card p-8 text-sm text-zinc-500">
-            No hay hitos históricos cargados en Supabase.
+            No hay hitos históricos cargados todavía.
           </div>
         ) : (
           <div className="relative space-y-6 border-l border-white/15 pl-5 sm:pl-8">

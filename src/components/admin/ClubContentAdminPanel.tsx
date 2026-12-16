@@ -118,7 +118,7 @@ export function ClubContentAdminPanel({
         short_name: '',
         description: '',
       }));
-      onNotify('Liga añadida en Supabase.');
+      onNotify('Liga añadida.');
     };
 
     const updateLeague = async (e: React.FormEvent) => {
@@ -150,7 +150,7 @@ export function ClubContentAdminPanel({
         prev.map((l) => (l.id === editingLeague.id ? (data as League) : l))
       );
       setEditingLeague(null);
-      onNotify('Liga actualizada en Supabase.');
+      onNotify('Liga actualizada.');
     };
 
     const deleteLeague = async (id: string) => {
@@ -550,7 +550,7 @@ export function ClubContentAdminPanel({
         image_url: '',
         image_public_id: '',
       });
-      onNotify('Trofeo guardado en Supabase.');
+      onNotify('Trofeo guardado.');
     };
 
     const updateTrophy = async (e: React.FormEvent) => {
@@ -662,7 +662,7 @@ export function ClubContentAdminPanel({
           <CloudinaryUploader
             folder="interxi-fc/trophies"
             accept="image/*"
-            label="Subir foto o banner del trofeo a Cloudinary"
+            label="Subir foto o banner del trofeo"
             onUploaded={(res) =>
               setTrophyForm((prev) => ({
                 ...prev,
@@ -1014,7 +1014,7 @@ export function ClubContentAdminPanel({
         <CloudinaryUploader
           folder="interxi-fc/history"
           accept="image/*,video/*"
-          label="Subir foto o video del hito a Cloudinary (opcional)"
+          label="Subir foto o video del hito (opcional)"
           onUploaded={(res) =>
             setHistoryForm((prev) => ({
               ...prev,

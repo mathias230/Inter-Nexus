@@ -24,7 +24,7 @@ interface CloudinaryUploaderProps {
 export function CloudinaryUploader({
   folder = 'interxi-fc',
   accept = 'image/*,video/*',
-  label = 'Subir foto o video a Cloudinary',
+  label = 'Subir foto o video',
   helperText = 'Soporta JPG, PNG, WEBP, MP4, MOV, WEBM',
   currentUrl,
   currentType = 'image',
@@ -78,7 +78,7 @@ export function CloudinaryUploader({
           <>
             <Loader2 className="h-6 w-6 animate-spin text-[#4f8bff]" />
             <p className="text-xs font-medium text-zinc-200">
-              Subiendo a Cloudinary... {progress}%
+              Subiendo archivo... {progress}%
             </p>
             <div className="h-1 w-48 overflow-hidden rounded-full bg-white/10">
               <div
@@ -113,7 +113,7 @@ export function CloudinaryUploader({
         <div className="overflow-hidden rounded-xl border border-white/15 bg-[#07080b] p-2.5">
           <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            Archivo alojado en Cloudinary
+            Archivo listo
           </div>
           {doneType === 'video' ? (
             <video

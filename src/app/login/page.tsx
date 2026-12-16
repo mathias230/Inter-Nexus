@@ -21,7 +21,7 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isSupabaseConfigured()) {
-      setError('Configura primero Supabase en .env.local.');
+      setError('El acceso no está disponible en este momento.');
       return;
     }
 

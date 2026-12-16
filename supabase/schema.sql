@@ -49,6 +49,11 @@ create trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
 
+drop index if exists public.profiles_unique_active_jersey_idx;
+create unique index profiles_unique_active_jersey_idx
+  on public.profiles (jersey_number)
+  where jersey_number is not null and status <> 'rejected';
+
 -- Auto-create profile when a user registers via Supabase Auth
 create or replace function public.handle_new_user()
 returns trigger
@@ -58,8 +63,22 @@ set search_path = public
 as $$
 declare
   v_is_first boolean;
+  v_jersey integer;
 begin
   select not exists (select 1 from public.profiles) into v_is_first;
+
+  if (new.raw_user_meta_data ->> 'jersey_number') ~ '^[0-9]+$' then
+    v_jersey := least(99, greatest(1, (new.raw_user_meta_data ->> 'jersey_number')::integer));
+    if exists (
+      select 1 from public.profiles
+      where jersey_number = v_jersey
+        and status <> 'rejected'
+    ) then
+      v_jersey := null;
+    end if;
+  else
+    v_jersey := null;
+  end if;
 
   insert into public.profiles (
     id,
@@ -79,17 +98,33 @@ begin
     case when v_is_first then 'admin' else 'player' end,
     case when v_is_first then 'approved' else 'pending' end,
     coalesce(nullif(trim(new.raw_user_meta_data ->> 'primary_position'), ''), 'MC'),
-    case
-      when (new.raw_user_meta_data ->> 'jersey_number') ~ '^[0-9]+$'
-      then least(99, greatest(1, (new.raw_user_meta_data ->> 'jersey_number')::integer))
-      else null
-    end
+    v_jersey
   )
   on conflict (id) do nothing;
 
   return new;
 end;
 $$;
+
+create or replace function public.get_taken_jerseys()
+returns table (
+  jersey_number integer,
+  owner_id uuid,
+  owner_gamertag text
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.jersey_number, p.id as owner_id, p.gamertag as owner_gamertag
+  from public.profiles p
+  where p.jersey_number is not null
+    and p.status <> 'rejected'
+  order by p.jersey_number asc;
+$$;
+
+grant execute on function public.get_taken_jerseys() to anon, authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -522,3 +557,57 @@ create policy "Admins can update media"
   on public.media_gallery for update
   using (public.is_admin())
   with check (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- 11. Club Integrations (Admin-only Discord Webhook settings)
+-- ----------------------------------------------------------------------------
+create table if not exists public.club_integrations (
+  id integer primary key default 1 check (id = 1),
+  discord_webhook_url text,
+  notify_on_match boolean not null default true,
+  notify_on_result boolean not null default true,
+  notify_on_lineup boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists trg_club_integrations_updated_at on public.club_integrations;
+create trigger trg_club_integrations_updated_at
+  before update on public.club_integrations
+  for each row execute function public.set_updated_at();
+
+insert into public.club_integrations (id) values (1) on conflict (id) do nothing;
+
+alter table public.club_integrations enable row level security;
+
+drop policy if exists "Admins can manage club_integrations" on public.club_integrations;
+create policy "Admins can manage club_integrations"
+  on public.club_integrations for all
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- ----------------------------------------------------------------------------
+-- 12. Realtime Publication
+-- ----------------------------------------------------------------------------
+do $$
+declare
+  tbl text;
+  tables text[] := array[
+    'profiles',
+    'club_settings',
+    'leagues',
+    'matches',
+    'match_player_stats',
+    'trophies',
+    'club_history',
+    'media_gallery'
+  ];
+begin
+  foreach tbl in array tables loop
+    begin
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    exception
+      when duplicate_object then null;
+      when undefined_object then null;
+    end;
+  end loop;
+end $$;

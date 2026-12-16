@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -12,6 +12,7 @@ import {
   Film,
   Lock,
   Save,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { triggerRevalidate } from '@/lib/revalidate';
+import { notifyDiscord } from '@/lib/discord';
 import type { Match, MatchPlayerStat } from '@/types/database';
 import { useAuth } from './AuthProvider';
 import { ClubCrest } from './ClubCrest';
@@ -38,8 +40,18 @@ export function MatchDetailClient({
 }: MatchDetailClientProps) {
   const router = useRouter();
   const { user, profile } = useAuth();
-  const [match] = useState<Match>(initialMatch);
+  const [match, setMatch] = useState<Match>(initialMatch);
+  const [prevInitialMatch, setPrevInitialMatch] = useState(initialMatch);
+  if (initialMatch !== prevInitialMatch) {
+    setPrevInitialMatch(initialMatch);
+    setMatch(initialMatch);
+  }
   const [stats, setStats] = useState<MatchPlayerStat[]>(initialStats);
+  const [prevInitialStats, setPrevInitialStats] = useState(initialStats);
+  if (initialStats !== prevInitialStats) {
+    setPrevInitialStats(initialStats);
+    setStats(initialStats);
+  }
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [editingRow, setEditingRow] = useState<MatchPlayerStat | null>(null);
   const [previewEvidence, setPreviewEvidence] = useState<{
@@ -47,8 +59,70 @@ export function MatchDetailClient({
     gamertag: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sendingDiscord, setSendingDiscord] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  const refreshLiveMatch = useCallback(async () => {
+    const supabase = createClient();
+    const [mRes, sRes] = await Promise.all([
+      supabase
+        .from('matches')
+        .select('*, league:leagues(*)')
+        .eq('id', initialMatch.id)
+        .maybeSingle(),
+      supabase
+        .from('match_player_stats')
+        .select('*, player:profiles(*)')
+        .eq('match_id', initialMatch.id)
+        .order('lineup_role', { ascending: true })
+        .order('rating', { ascending: false, nullsFirst: false }),
+    ]);
+
+    if (mRes.data) setMatch(mRes.data as Match);
+    if (sRes.data) setStats(sRes.data as MatchPlayerStat[]);
+  }, [initialMatch.id]);
+
+  useEffect(() => {
+    const onRealtime = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ table?: string }>).detail;
+      if (
+        detail?.table === 'matches' ||
+        detail?.table === 'match_player_stats' ||
+        detail?.table === 'profiles'
+      ) {
+        void refreshLiveMatch();
+      }
+    };
+    window.addEventListener('interxi:realtime', onRealtime);
+    return () => window.removeEventListener('interxi:realtime', onRealtime);
+  }, [refreshLiveMatch]);
+
+  const handleDiscordNotify = async (
+    type: 'match_result' | 'match_lineup'
+  ) => {
+    setSendingDiscord(true);
+    setSaveError(null);
+    const res = await notifyDiscord({
+      type,
+      matchId: match.id,
+      manual: true,
+    });
+    setSendingDiscord(false);
+    if (res.sent) {
+      setSaveMessage(
+        type === 'match_lineup'
+          ? 'Alineación publicada en Discord.'
+          : 'Resultado, goles, asistencias y MVP publicados en Discord.'
+      );
+    } else {
+      setSaveError(
+        res.error ||
+          res.reason ||
+          'Configura primero tu Webhook en Admin → Discord.'
+      );
+    }
+  };
 
   const isAdmin =
     Boolean(profile) &&
@@ -177,14 +251,14 @@ export function MatchDetailClient({
         )
       );
       setEditingRow(null);
-      setSaveMessage('Estadísticas guardadas correctamente en Supabase.');
+      setSaveMessage('Estadísticas guardadas correctamente.');
       await triggerRevalidate([`/matches/${match.id}`, `/players/${editingRow.player_id}`, '/squad']);
       router.refresh();
     } catch (err) {
       setSaveError(
         err instanceof Error
           ? err.message
-          : 'Error al guardar estadísticas en Supabase.'
+          : 'Error al guardar las estadísticas.'
       );
     } finally {
       setSaving(false);
@@ -362,12 +436,39 @@ export function MatchDetailClient({
       {user && profile && (
         <div className="editorial-card p-4 sm:p-5">
           {isAdmin ? (
-            <div className="flex items-center gap-2.5 text-xs text-[#d4bf92] sm:text-sm">
-              <ShieldCheck className="h-5 w-5 shrink-0" />
-              <span>
-                <strong>Modo Admin activo:</strong> Puedes modificar las estadísticas de{' '}
-                <strong>cualquier jugador</strong> sin excepciones.
-              </span>
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2.5 text-xs text-[#d4bf92] sm:text-sm">
+                <ShieldCheck className="h-5 w-5 shrink-0" />
+                <span>
+                  <strong>Modo Admin activo:</strong> Puedes modificar las estadísticas de{' '}
+                  <strong>cualquier jugador</strong> sin excepciones.
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {stats.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={sendingDiscord}
+                    onClick={() => handleDiscordNotify('match_lineup')}
+                    className="pill-outline px-3.5 py-1.5 text-xs disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5 text-[#d4bf92]" />
+                    Publicar Alineación en Discord
+                  </button>
+                )}
+                {match.status === 'finished' && (
+                  <button
+                    type="button"
+                    disabled={sendingDiscord}
+                    onClick={() => handleDiscordNotify('match_result')}
+                    className="pill-outline px-3.5 py-1.5 text-xs disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5 text-[#4f8bff]" />
+                    Publicar Resultado en Discord
+                  </button>
+                )}
+              </div>
             </div>
           ) : canPlayerEditSelf && myRow ? (
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -467,7 +568,7 @@ export function MatchDetailClient({
             <div className="editorial-card p-5">
               <div className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#4f8bff]">
                 <Film className="h-4 w-4" />
-                Resumen en Video · Cloudinary
+                Resumen en Video
               </div>
               <video
                 src={match.highlights_video_url}
@@ -883,7 +984,7 @@ export function MatchDetailClient({
 
               <div className="space-y-2 border-t border-white/[0.08] pt-4">
                 <p className="text-xs font-medium text-zinc-300">
-                  Captura o Clip de Evidencia (Opcional · Cloudinary)
+                  Captura o Clip de Evidencia (Opcional)
                 </p>
                 <CloudinaryUploader
                   folder="interxi-fc/match-evidence"
@@ -919,7 +1020,7 @@ export function MatchDetailClient({
                   className="pill-primary w-full px-6 py-2.5 text-xs disabled:opacity-60 sm:w-auto"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  {saving ? 'Guardando...' : 'Guardar en Supabase'}
+                  {saving ? 'Guardando...' : 'Guardar Estadísticas'}
                 </button>
               </div>
             </form>

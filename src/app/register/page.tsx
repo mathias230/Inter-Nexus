@@ -1,11 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { UserPlus, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { translateAuthError } from '@/lib/auth-errors';
+import {
+  fetchTakenJerseys,
+  findJerseyConflict,
+  findNextFreeJersey,
+  type TakenJersey,
+} from '@/lib/jerseys';
 import { POSITIONS } from '@/lib/formations';
 import { ClubCrest } from '@/components/ClubCrest';
 
@@ -18,14 +24,46 @@ export default function RegisterPage() {
     primary_position: 'MC',
     jersey_number: 10,
   });
+  const [takenJerseys, setTakenJerseys] = useState<TakenJersey[]>([]);
+  const [touchedJersey, setTouchedJersey] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    const loadJerseys = async () => {
+      const taken = await fetchTakenJerseys();
+      if (!active) return;
+      setTakenJerseys(taken);
+      if (!touchedJersey) {
+        setForm((prev) => ({
+          ...prev,
+          jersey_number: findNextFreeJersey(taken, prev.jersey_number),
+        }));
+      }
+    };
+    void loadJerseys();
+
+    const onRealtime = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ table?: string }>).detail;
+      if (detail?.table === 'profiles') {
+        void loadJerseys();
+      }
+    };
+    window.addEventListener('interxi:realtime', onRealtime);
+    return () => {
+      active = false;
+      window.removeEventListener('interxi:realtime', onRealtime);
+    };
+  }, [touchedJersey]);
+
+  const jerseyConflict = findJerseyConflict(takenJerseys, form.jersey_number);
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isSupabaseConfigured()) {
-      setError('Configura primero Supabase en .env.local.');
+      setError('El registro no está disponible en este momento.');
       return;
     }
 
@@ -33,6 +71,15 @@ export default function RegisterPage() {
     setError(null);
 
     try {
+      const latestTaken = await fetchTakenJerseys();
+      setTakenJerseys(latestTaken);
+      const conflict = findJerseyConflict(latestTaken, form.jersey_number);
+      if (conflict) {
+        throw new Error(
+          `El dorsal #${form.jersey_number} ya está ocupado (${conflict.owner_gamertag}). Elige otro número disponible.`
+        );
+      }
+
       const supabase = createClient();
       const { error: signUpErr } = await supabase.auth.signUp({
         email: form.email.trim(),
@@ -84,7 +131,7 @@ export default function RegisterPage() {
           <div className="space-y-4 rounded-xl border border-white/15 bg-[#07080b] p-6 text-center">
             <CheckCircle2 className="mx-auto h-7 w-7 text-[#4f8bff]" />
             <h2 className="text-lg font-medium text-white">
-              Cuenta creada en Supabase
+              Cuenta creada con éxito
             </h2>
             <p className="text-xs leading-relaxed text-zinc-400">
               Si tu proyecto pide confirmar correo, revisa tu bandeja. El primer usuario registrado queda automáticamente como Admin; los siguientes esperan aprobación en /admin.
@@ -144,20 +191,42 @@ export default function RegisterPage() {
               </label>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs text-zinc-400">Dorsal preferido</span>
+                <span className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                  <span>Dorsal (1-99)</span>
+                  {form.jersey_number >= 1 && form.jersey_number <= 99 && (
+                    <span
+                      className={
+                        jerseyConflict
+                          ? 'font-medium text-rose-400'
+                          : 'font-medium text-emerald-400'
+                      }
+                    >
+                      {jerseyConflict ? 'Ocupado' : 'Disponible'}
+                    </span>
+                  )}
+                </span>
                 <input
                   type="number"
+                  required
                   min={1}
                   max={99}
-                  value={form.jersey_number}
-                  onChange={(e) =>
+                  value={form.jersey_number || ''}
+                  onChange={(e) => {
+                    setTouchedJersey(true);
                     setForm({
                       ...form,
                       jersey_number: Number(e.target.value),
-                    })
-                  }
-                  className="luxury-input font-tabular px-3 py-2 text-sm"
+                    });
+                  }}
+                  className={`luxury-input font-tabular px-3 py-2 text-sm ${
+                    jerseyConflict ? 'border-rose-500/60 focus:border-rose-400' : ''
+                  }`}
                 />
+                {jerseyConflict && (
+                  <span className="text-[11px] text-rose-400">
+                    Ocupado por {jerseyConflict.owner_gamertag}. No se puede elegir.
+                  </span>
+                )}
               </label>
             </div>
 
@@ -199,7 +268,7 @@ export default function RegisterPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || Boolean(jerseyConflict)}
               className="pill-primary w-full py-3 text-xs disabled:opacity-60"
             >
               <UserPlus className="h-3.5 w-3.5" />

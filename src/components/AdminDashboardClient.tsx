@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
+  Bell,
   CheckCircle2,
   History,
   Image as ImageIcon,
@@ -26,6 +27,7 @@ import { useAuth } from './AuthProvider';
 import { PlayersAdminPanel } from './admin/PlayersAdminPanel';
 import { MatchesAdminPanel } from './admin/MatchesAdminPanel';
 import { ClubContentAdminPanel } from './admin/ClubContentAdminPanel';
+import { DiscordAdminPanel } from './admin/DiscordAdminPanel';
 
 interface AdminDashboardClientProps {
   initialPlayers: Profile[];
@@ -36,7 +38,13 @@ interface AdminDashboardClientProps {
   initialSettings: ClubSettings | null;
 }
 
-type AdminTab = 'matches' | 'players' | 'leagues' | 'trophies' | 'history';
+type AdminTab =
+  | 'matches'
+  | 'players'
+  | 'leagues'
+  | 'trophies'
+  | 'history'
+  | 'discord';
 
 export function AdminDashboardClient({
   initialPlayers,
@@ -49,11 +57,47 @@ export function AdminDashboardClient({
   const { user, profile, loading } = useAuth();
   const [tab, setTab] = useState<AdminTab>('matches');
   const [players, setPlayers] = useState<Profile[]>(initialPlayers);
+  const [prevPlayers, setPrevPlayers] = useState(initialPlayers);
+  if (initialPlayers !== prevPlayers) {
+    setPrevPlayers(initialPlayers);
+    setPlayers(initialPlayers);
+  }
+
   const [matches, setMatches] = useState<Match[]>(initialMatches);
+  const [prevMatches, setPrevMatches] = useState(initialMatches);
+  if (initialMatches !== prevMatches) {
+    setPrevMatches(initialMatches);
+    setMatches(initialMatches);
+  }
+
   const [leagues, setLeagues] = useState<League[]>(initialLeagues);
+  const [prevLeagues, setPrevLeagues] = useState(initialLeagues);
+  if (initialLeagues !== prevLeagues) {
+    setPrevLeagues(initialLeagues);
+    setLeagues(initialLeagues);
+  }
+
   const [trophies, setTrophies] = useState<Trophy[]>(initialTrophies);
+  const [prevTrophies, setPrevTrophies] = useState(initialTrophies);
+  if (initialTrophies !== prevTrophies) {
+    setPrevTrophies(initialTrophies);
+    setTrophies(initialTrophies);
+  }
+
   const [history, setHistory] = useState<ClubHistoryItem[]>(initialHistory);
+  const [prevHistory, setPrevHistory] = useState(initialHistory);
+  if (initialHistory !== prevHistory) {
+    setPrevHistory(initialHistory);
+    setHistory(initialHistory);
+  }
+
   const [settings, setSettings] = useState<ClubSettings | null>(initialSettings);
+  const [prevSettings, setPrevSettings] = useState(initialSettings);
+  if (initialSettings !== prevSettings) {
+    setPrevSettings(initialSettings);
+    setSettings(initialSettings);
+  }
+
   const [notice, setNotice] = useState<string | null>(null);
 
   if (loading) {
@@ -109,7 +153,6 @@ export function AdminDashboardClient({
 
         <Link href="/gallery" className="pill-outline px-4 py-2 text-xs">
           <ImageIcon className="h-3.5 w-3.5 text-[#4f8bff]" /> Ir a Galería
-          Cloudinary
         </Link>
       </div>
 
@@ -135,6 +178,7 @@ export function AdminDashboardClient({
           { id: 'leagues', label: 'Ligas', icon: TrophyIcon },
           { id: 'trophies', label: 'Trofeos', icon: Award },
           { id: 'history', label: 'Historia & Club', icon: History },
+          { id: 'discord', label: 'Discord', icon: Bell },
         ].map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -188,6 +232,8 @@ export function AdminDashboardClient({
           onNotify={notify}
         />
       )}
+
+      {tab === 'discord' && <DiscordAdminPanel onNotify={notify} />}
     </div>
   );
 }
