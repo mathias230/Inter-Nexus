@@ -180,7 +180,7 @@ export function PlayerProfileClient({
 
       {/* HERO PROFILE */}
       <section className="editorial-card grid items-center gap-8 p-5 sm:p-8 lg:grid-cols-12">
-        <div className="flex flex-col items-center gap-4 lg:col-span-4">
+        <div className="flex min-w-0 flex-col items-center gap-4 lg:col-span-4">
           <div className="relative flex aspect-[4/4.3] w-48 max-w-full items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-[#090b10] sm:w-56">
             {player.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -211,7 +211,7 @@ export function PlayerProfileClient({
           </div>
         </div>
 
-        <div className="space-y-5 lg:col-span-5">
+        <div className="min-w-0 space-y-5 lg:col-span-5">
           <div className="text-center lg:text-left">
             <p className="text-xs uppercase tracking-[0.22em] text-zinc-500">
               Ficha Oficial · InterXI FC
@@ -257,7 +257,7 @@ export function PlayerProfileClient({
           </div>
         </div>
 
-        <div className="flex justify-center overflow-hidden lg:col-span-3">
+        <div className="flex min-w-0 justify-center overflow-hidden lg:col-span-3">
           <StatRadar metrics={radarMetrics} size={210} />
         </div>
       </section>

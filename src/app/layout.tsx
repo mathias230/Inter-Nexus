@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/components/AuthProvider';
 import { AccountStatusBanner } from '@/components/AccountStatusBanner';
@@ -13,6 +13,11 @@ export const metadata: Metadata = {
     'Plataforma oficial de InterXI FC. Historia, trofeos, ligas, partidos en vivo y telemetría individual.',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -25,7 +30,7 @@ export default function RootLayout({
         <AuthProvider>
           <SerpentBackdrop />
           <Navbar />
-          <main className="relative z-10 flex-1 pt-16 sm:pt-20">
+          <main className="relative z-10 w-full flex-1 overflow-x-clip pt-16 sm:pt-20">
             <AccountStatusBanner />
             {children}
           </main>

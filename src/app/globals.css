@@ -26,13 +26,16 @@ html {
   scroll-behavior: smooth;
   background-color: #07080b;
   color: #f4f4f6;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
   background-color: #07080b;
   color: #f4f4f6;
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   -webkit-font-smoothing: antialiased;
 }
 

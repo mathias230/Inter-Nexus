@@ -420,7 +420,7 @@ export function MatchDetailClient({
 
       {/* PITCH + TEAM STATS */}
       <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <TacticalPitch
             formation={match.formation}
             stats={stats}
@@ -430,7 +430,7 @@ export function MatchDetailClient({
           />
         </div>
 
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           <div className="editorial-card p-5 sm:p-6">
             <h3 className="mb-5 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">
               Telemetría del Equipo

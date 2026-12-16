@@ -26,10 +26,10 @@ export function ClubShowcase({
     <div className="mx-auto max-w-7xl space-y-14 px-4 py-8 sm:space-y-20 sm:px-6 sm:py-10 lg:px-8">
       {/* Manifesto Hero */}
       <section className="grid items-center gap-8 border-b border-white/[0.07] pb-12 lg:grid-cols-12 lg:gap-10 lg:pb-14">
-        <div className="flex justify-center lg:col-span-4">
+        <div className="flex min-w-0 justify-center lg:col-span-4">
           <ClubCrest size="xl" showOrbit />
         </div>
-        <div className="space-y-4 text-center lg:col-span-8 lg:text-left">
+        <div className="min-w-0 space-y-4 text-center lg:col-span-8 lg:text-left">
           <p className="text-xs uppercase tracking-[0.24em] text-zinc-500">
             Fundado en {settings?.founded_year ?? 2023} · Milano Eternal
           </p>

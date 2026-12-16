@@ -37,29 +37,31 @@ export function HomeView({
   squadCount,
 }: HomeViewProps) {
   return (
-    <div className="mx-auto max-w-7xl space-y-16 px-4 pb-16 sm:space-y-20 sm:px-6 lg:space-y-24 lg:px-8 lg:pb-20">
+    <div className="mx-auto w-full max-w-7xl space-y-16 overflow-x-clip px-4 pb-16 sm:space-y-20 sm:px-6 lg:space-y-24 lg:px-8 lg:pb-20">
       {/* QUIET LUXURY EDITORIAL HERO + FLOATING NEXT MATCH TELEMETRY */}
       <section className="relative pt-6 sm:pt-10 lg:pt-14">
         <div className="grid items-center gap-8 md:grid-cols-12 md:gap-8 lg:gap-12">
-          <div className="space-y-5 sm:space-y-6 md:col-span-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#4f8bff]" />
-              Clubes Pro 11v11 · Est. {settings?.founded_year ?? 2023}
+          <div className="min-w-0 space-y-5 sm:space-y-6 md:col-span-6 lg:col-span-7">
+            <div className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.02] px-3.5 py-1.5 text-xs text-zinc-300">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4f8bff]" />
+              <span className="truncate">
+                Clubes Pro 11v11 · Est. {settings?.founded_year ?? 2023}
+              </span>
             </div>
 
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <ClubCrest size="md" showOrbit />
-              <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
+              <ClubCrest size="md" showOrbit className="shrink-0" />
+              <div className="min-w-0 flex-1">
                 <p className="text-[11px] uppercase tracking-[0.22em] text-zinc-500">
                   Milano Eternal
                 </p>
-                <p className="truncate text-sm font-medium text-zinc-200">
+                <p className="text-sm font-medium leading-snug text-zinc-200">
                   {settings?.tagline || 'La Hermandad de la Serpiente Azul'}
                 </p>
               </div>
             </div>
 
-            <h1 className="text-[2.1rem] font-light leading-[1.08] tracking-[-0.025em] text-white md:text-[2.6rem] lg:text-[3.5rem]">
+            <h1 className="text-[2rem] font-light leading-[1.08] tracking-[-0.025em] text-white sm:text-4xl md:text-[2.6rem] lg:text-[3.5rem]">
               Precisión táctica.
               <span className="font-serif-editorial block italic text-[#d4bf92]">
                 Elegancia en la cancha.
@@ -89,7 +91,7 @@ export function HomeView({
           </div>
 
           {/* Right Next Match Telemetry Card */}
-          <div className="md:col-span-6 lg:col-span-5">
+          <div className="min-w-0 md:col-span-6 lg:col-span-5">
             {nextMatch ? (
               <Link
                 href={`/matches/${nextMatch.id}`}
@@ -132,8 +134,8 @@ export function HomeView({
                   compact
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-4 text-xs text-zinc-400">
-                  <span className="truncate">
+                <div className="flex items-center justify-between gap-2 border-t border-white/[0.07] pt-4 text-xs text-zinc-400">
+                  <span className="min-w-0 flex-1 truncate">
                     Formación {nextMatch.formation} ·{' '}
                     {nextMatch.venue || 'EA FC Clubes Pro'}
                   </span>
@@ -193,7 +195,7 @@ export function HomeView({
           </div>
         ) : leagues.length === 1 ? (
           <div className="editorial-card editorial-card-hover flex flex-col justify-between gap-6 p-5 sm:p-6 md:flex-row md:items-center">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex items-center gap-3">
                 <span className="text-xs text-zinc-500">
                   {leagues[0].season}
@@ -340,7 +342,7 @@ export function HomeView({
 
       {/* 02 // ÚLTIMOS RESULTADOS & 03 // TROFEOS */}
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-        <section className="space-y-5 lg:col-span-7">
+        <section className="min-w-0 space-y-5 lg:col-span-7">
           <div className="flex items-end justify-between gap-4 border-b border-white/[0.07] pb-4">
             <div>
               <p className="text-xs uppercase tracking-[0.22em] text-zinc-500">
@@ -409,7 +411,7 @@ export function HomeView({
           )}
         </section>
 
-        <section className="space-y-5 lg:col-span-5">
+        <section className="min-w-0 space-y-5 lg:col-span-5">
           <div className="flex items-end justify-between gap-4 border-b border-white/[0.07] pb-4">
             <div>
               <p className="text-xs uppercase tracking-[0.22em] text-zinc-500">
