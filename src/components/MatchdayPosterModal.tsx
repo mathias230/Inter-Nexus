@@ -8,6 +8,9 @@ import {
   Download,
   ImagePlus,
   Loader2,
+  Monitor,
+  RectangleVertical,
+  Smartphone,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -16,6 +19,44 @@ import { uploadToCloudinary } from '@/lib/cloudinary';
 import { triggerRevalidate } from '@/lib/revalidate';
 import { formatLocalMatchDate, getClientTimeZone } from '@/lib/timezone';
 import type { Match } from '@/types/database';
+
+type PosterFormat = 'landscape' | 'ig_post' | 'ig_story';
+
+interface PosterFormatSpec {
+  id: PosterFormat;
+  label: string;
+  ratio: string;
+  width: number;
+  height: number;
+  icon: typeof Monitor;
+}
+
+const POSTER_FORMATS: PosterFormatSpec[] = [
+  {
+    id: 'landscape',
+    label: 'Horizontal',
+    ratio: '16:9',
+    width: 1600,
+    height: 900,
+    icon: Monitor,
+  },
+  {
+    id: 'ig_post',
+    label: 'Post IG',
+    ratio: '4:5',
+    width: 1080,
+    height: 1350,
+    icon: RectangleVertical,
+  },
+  {
+    id: 'ig_story',
+    label: 'Historia IG',
+    ratio: '9:16',
+    width: 1080,
+    height: 1920,
+    icon: Smartphone,
+  },
+];
 
 interface MatchdayPosterModalProps {
   match: Match;
@@ -33,7 +74,10 @@ const POSTER_ZONES = [
   { label: 'ESP', zone: 'Europe/Madrid' },
 ];
 
-function loadImageElement(src: string, crossOrigin?: string): Promise<HTMLImageElement | null> {
+function loadImageElement(
+  src: string,
+  crossOrigin?: string
+): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
     if (crossOrigin) img.crossOrigin = crossOrigin;
@@ -69,9 +113,10 @@ function drawFittedTeamName(
   text: string,
   x: number,
   y: number,
-  maxWidth: number
+  maxWidth: number,
+  baseSize = 46
 ) {
-  let fontSize = 46;
+  let fontSize = baseSize;
   ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", Inter, system-ui, sans-serif`;
   while (ctx.measureText(text).width > maxWidth && fontSize > 26) {
     fontSize -= 2;
@@ -93,14 +138,12 @@ function drawCircularCrest(
   ringColor: string
 ) {
   ctx.save();
-  // Outer glow ring
   ctx.beginPath();
   ctx.arc(cx, cy, radius + 12, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(255,255,255,0.08)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Inner ring + dark plate
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fillStyle = '#0b0e14';
@@ -122,12 +165,68 @@ function drawCircularCrest(
     ctx.drawImage(img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
   } else {
     ctx.fillStyle = '#d4d4d8';
-    ctx.font = '600 42px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+    ctx.font = '600 40px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(fallbackText, cx, cy);
   }
   ctx.restore();
+}
+
+function drawBackdropAndFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  margin: number
+) {
+  ctx.fillStyle = '#07080b';
+  ctx.fillRect(0, 0, W, H);
+
+  const blueGlow = ctx.createRadialGradient(
+    W * 0.22,
+    H * 0.24,
+    20,
+    W * 0.22,
+    H * 0.24,
+    Math.max(W, H) * 0.55
+  );
+  blueGlow.addColorStop(0, 'rgba(79, 139, 255, 0.22)');
+  blueGlow.addColorStop(1, 'rgba(7, 8, 11, 0)');
+  ctx.fillStyle = blueGlow;
+  ctx.fillRect(0, 0, W, H);
+
+  const goldGlow = ctx.createRadialGradient(
+    W * 0.8,
+    H * 0.76,
+    20,
+    W * 0.8,
+    H * 0.76,
+    Math.max(W, H) * 0.5
+  );
+  goldGlow.addColorStop(0, 'rgba(212, 191, 146, 0.14)');
+  goldGlow.addColorStop(1, 'rgba(7, 8, 11, 0)');
+  ctx.fillStyle = goldGlow;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+  ctx.lineWidth = 1;
+  for (let gx = 80; gx < W; gx += 80) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, H);
+    ctx.stroke();
+  }
+  for (let gy = 80; gy < H; gy += 80) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(W, gy);
+    ctx.stroke();
+  }
+
+  drawRoundedRect(ctx, margin, margin, W - margin * 2, H - margin * 2, 28);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
 }
 
 export function MatchdayPosterModal({
@@ -139,11 +238,15 @@ export function MatchdayPosterModal({
 }: MatchdayPosterModalProps) {
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [rendering, setRendering] = useState(true);
+  const [format, setFormat] = useState<PosterFormat>('landscape');
+  const [renderedKey, setRenderedKey] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [featured, setFeatured] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const posterKey = `${format}-${match.id}-${match.scheduled_at}-${match.interxi_score}-${match.opponent_score}`;
+  const rendering = renderedKey !== posterKey;
 
   const tz = getClientTimeZone();
   const localInfo = formatLocalMatchDate(match.scheduled_at, tz);
@@ -152,6 +255,9 @@ export function MatchdayPosterModal({
         match.league.season ? ` · ${match.league.season}` : ''
       }`
     : 'Competición Oficial';
+
+  const activeSpec =
+    POSTER_FORMATS.find((f) => f.id === format) ?? POSTER_FORMATS[0];
 
   useEffect(() => {
     let cancelled = false;
@@ -162,8 +268,8 @@ export function MatchdayPosterModal({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      const W = 1600;
-      const H = 900;
+      const W = activeSpec.width;
+      const H = activeSpec.height;
       canvas.width = W;
       canvas.height = H;
 
@@ -176,88 +282,13 @@ export function MatchdayPosterModal({
 
       if (cancelled) return;
 
-      // Obsidian background
-      ctx.fillStyle = '#07080b';
-      ctx.fillRect(0, 0, W, H);
-
-      // Sapphire top-left & gold bottom-right atmospheric radial glows
-      const blueGlow = ctx.createRadialGradient(320, 220, 20, 320, 220, 620);
-      blueGlow.addColorStop(0, 'rgba(79, 139, 255, 0.22)');
-      blueGlow.addColorStop(1, 'rgba(7, 8, 11, 0)');
-      ctx.fillStyle = blueGlow;
-      ctx.fillRect(0, 0, W, H);
-
-      const goldGlow = ctx.createRadialGradient(1280, 680, 20, 1280, 680, 560);
-      goldGlow.addColorStop(0, 'rgba(212, 191, 146, 0.14)');
-      goldGlow.addColorStop(1, 'rgba(7, 8, 11, 0)');
-      ctx.fillStyle = goldGlow;
-      ctx.fillRect(0, 0, W, H);
-
-      // Subtle architectural grid
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
-      ctx.lineWidth = 1;
-      for (let gx = 80; gx < W; gx += 80) {
-        ctx.beginPath();
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, H);
-        ctx.stroke();
-      }
-      for (let gy = 80; gy < H; gy += 80) {
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.lineTo(W, gy);
-        ctx.stroke();
-      }
-
-      // Outer editorial frame
-      drawRoundedRect(ctx, 36, 36, W - 72, H - 72, 28);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Top Header Bar
-      ctx.fillStyle = '#4f8bff';
-      ctx.beginPath();
-      ctx.arc(96, 102, 6, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 24px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('MATCHDAY  ·  INTERXI FC', 118, 102);
-
-      // League pill on top right
-      ctx.font = '500 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      const leagueText = leagueName.toUpperCase();
-      const leagueW = Math.min(620, ctx.measureText(leagueText).width + 52);
-      drawRoundedRect(ctx, W - 76 - leagueW, 76, leagueW, 52, 26);
-      ctx.fillStyle = 'rgba(212, 191, 146, 0.12)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(212, 191, 146, 0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = '#d4bf92';
-      ctx.textAlign = 'center';
-      ctx.fillText(leagueText, W - 76 - leagueW / 2, 103, leagueW - 28);
-
-      // Divider line under top bar
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(76, 152);
-      ctx.lineTo(W - 76, 152);
-      ctx.stroke();
-
-      // Determine left / right teams based on is_home
       const leftTeam = match.is_home
         ? {
             name: 'InterXI FC',
             role: 'LOCAL',
             img: interImg,
             short: 'IXI',
-            ring: 'rgba(79, 139, 255, 0.7)',
+            ring: 'rgba(79, 139, 255, 0.75)',
           }
         : {
             name: match.opponent_name,
@@ -284,57 +315,15 @@ export function MatchdayPosterModal({
             role: 'VISITANTE',
             img: interImg,
             short: 'IXI',
-            ring: 'rgba(79, 139, 255, 0.7)',
+            ring: 'rgba(79, 139, 255, 0.75)',
           };
 
-      // Left Team
-      drawCircularCrest(ctx, 410, 355, 112, leftTeam.img, leftTeam.short, leftTeam.ring);
-      ctx.fillStyle = '#71717a';
-      ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(leftTeam.role, 410, 515);
-      drawFittedTeamName(ctx, leftTeam.name, 410, 565, 480);
-
-      // Right Team
-      drawCircularCrest(ctx, 1190, 355, 112, rightTeam.img, rightTeam.short, rightTeam.ring);
-      ctx.fillStyle = '#71717a';
-      ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(rightTeam.role, 1190, 515);
-      drawFittedTeamName(ctx, rightTeam.name, 1190, 565, 480);
-
-      // Center VS / Score badge
       const centerText =
         match.status === 'finished' || match.status === 'live'
           ? `${match.is_home ? match.interxi_score : match.opponent_score}  :  ${
               match.is_home ? match.opponent_score : match.interxi_score
             }`
           : 'VS';
-
-      drawRoundedRect(ctx, 720, 315, 160, 80, 40);
-      ctx.fillStyle = '#0d1016';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 34px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(centerText, 800, 357);
-
-      ctx.fillStyle = '#d4bf92';
-      ctx.font = 'italic 500 22px Georgia, serif';
-      ctx.fillText('Milano Eternal', 800, 442);
-
-      // Bottom Schedule & Multi-timezone Strip
-      drawRoundedRect(ctx, 76, 650, W - 152, 174, 22);
-      ctx.fillStyle = 'rgba(13, 16, 22, 0.94)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
 
       const matchDate = new Date(match.scheduled_at);
       const formattedDate = new Intl.DateTimeFormat('es-ES', {
@@ -347,17 +336,7 @@ export function MatchdayPosterModal({
         .format(matchDate)
         .toUpperCase();
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 28px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        `${formattedDate}  ·  ${localInfo.timeLabel} (${tz})`,
-        W / 2,
-        705,
-        W - 220
-      );
-
-      const zoneTimes = POSTER_ZONES.map((z) => {
+      const zoneFormatted = POSTER_ZONES.map((z) => {
         const t = new Intl.DateTimeFormat('es-ES', {
           timeZone: z.zone,
           hour: '2-digit',
@@ -365,31 +344,247 @@ export function MatchdayPosterModal({
           hour12: false,
         }).format(matchDate);
         return `${z.label} ${t}`;
-      }).join('   ·   ');
+      });
 
-      ctx.fillStyle = '#a1a1aa';
-      ctx.font = '500 20px "JetBrains Mono", monospace';
-      ctx.fillText(zoneTimes, W / 2, 760, W - 220);
+      const margin = 36;
+      drawBackdropAndFrame(ctx, W, H, margin);
 
-      if (match.venue) {
+      if (format === 'landscape') {
+        // 16:9 HORIZONTAL (1600x900)
         ctx.fillStyle = '#4f8bff';
-        ctx.font = '500 17px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.beginPath();
+        ctx.arc(96, 102, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 24px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('MATCHDAY  ·  INTERXI FC', 118, 102);
+
+        ctx.font = '500 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        const leagueText = leagueName.toUpperCase();
+        const leagueW = Math.min(620, ctx.measureText(leagueText).width + 52);
+        drawRoundedRect(ctx, W - 76 - leagueW, 76, leagueW, 52, 26);
+        ctx.fillStyle = 'rgba(212, 191, 146, 0.12)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(212, 191, 146, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#d4bf92';
+        ctx.textAlign = 'center';
+        ctx.fillText(leagueText, W - 76 - leagueW / 2, 103, leagueW - 28);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(76, 152);
+        ctx.lineTo(W - 76, 152);
+        ctx.stroke();
+
+        drawCircularCrest(ctx, 410, 355, 112, leftTeam.img, leftTeam.short, leftTeam.ring);
+        ctx.fillStyle = '#71717a';
+        ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(leftTeam.role, 410, 515);
+        drawFittedTeamName(ctx, leftTeam.name, 410, 565, 480, 46);
+
+        drawCircularCrest(ctx, 1190, 355, 112, rightTeam.img, rightTeam.short, rightTeam.ring);
+        ctx.fillStyle = '#71717a';
+        ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(rightTeam.role, 1190, 515);
+        drawFittedTeamName(ctx, rightTeam.name, 1190, 565, 480, 46);
+
+        drawRoundedRect(ctx, 720, 315, 160, 80, 40);
+        ctx.fillStyle = '#0d1016';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 34px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(centerText, 800, 357);
+
+        ctx.fillStyle = '#d4bf92';
+        ctx.font = 'italic 500 22px Georgia, serif';
+        ctx.fillText('Milano Eternal', 800, 442);
+
+        drawRoundedRect(ctx, 76, 650, W - 152, 174, 22);
+        ctx.fillStyle = 'rgba(13, 16, 22, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 28px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
         ctx.fillText(
-          `${match.venue}  ·  Formación ${match.formation}`,
+          `${formattedDate}  ·  ${localInfo.timeLabel} (${tz})`,
           W / 2,
-          798,
+          705,
           W - 220
         );
+
+        ctx.fillStyle = '#a1a1aa';
+        ctx.font = '500 20px "JetBrains Mono", monospace';
+        ctx.fillText(zoneFormatted.join('   ·   '), W / 2, 760, W - 220);
+
+        if (match.venue) {
+          ctx.fillStyle = '#4f8bff';
+          ctx.font = '500 17px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.fillText(
+            `${match.venue}  ·  Formación ${match.formation}`,
+            W / 2,
+            798,
+            W - 220
+          );
+        }
+      } else {
+        // VERTICAL: 4:5 (1080x1350) OR 9:16 STORY (1080x1920)
+        const isStory = format === 'ig_story';
+        const topSafe = isStory ? 130 : 88;
+        const bottomSafe = isStory ? H - 135 : H - 72;
+
+        // Top Eyebrow + League Pill
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#4f8bff';
+        ctx.font = '600 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.fillText('MATCHDAY  ·  INTERXI FC', W / 2, topSafe);
+
+        ctx.font = 'italic 500 24px Georgia, serif';
+        ctx.fillStyle = '#d4bf92';
+        ctx.fillText('Milano Eternal', W / 2, topSafe + 40);
+
+        const leagueText = leagueName.toUpperCase();
+        ctx.font = '500 21px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        const leagueW = Math.min(W - 160, ctx.measureText(leagueText).width + 64);
+        drawRoundedRect(ctx, (W - leagueW) / 2, topSafe + 72, leagueW, 48, 24);
+        ctx.fillStyle = 'rgba(212, 191, 146, 0.12)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(212, 191, 146, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#d4bf92';
+        ctx.fillText(leagueText, W / 2, topSafe + 97, leagueW - 32);
+
+        // Compute vertical team stage centers cleanly between header and footer box
+        const footerH = isStory ? 290 : 250;
+        const footerY = bottomSafe - footerH;
+        const stageTop = topSafe + 150;
+        const stageCenterY = (stageTop + footerY) / 2;
+        const offsetFromCenter = isStory ? 265 : 195;
+        const crestRadius = isStory ? 116 : 96;
+
+        // Top Team (Local)
+        const topTeamY = stageCenterY - offsetFromCenter;
+        drawCircularCrest(
+          ctx,
+          W / 2,
+          topTeamY - 30,
+          crestRadius,
+          leftTeam.img,
+          leftTeam.short,
+          leftTeam.ring
+        );
+        ctx.fillStyle = '#71717a';
+        ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.fillText(leftTeam.role, W / 2, topTeamY + crestRadius + 6);
+        drawFittedTeamName(
+          ctx,
+          leftTeam.name,
+          W / 2,
+          topTeamY + crestRadius + 52,
+          W - 180,
+          isStory ? 50 : 44
+        );
+
+        // Center VS / Score
+        drawRoundedRect(ctx, W / 2 - 90, stageCenterY - 38, 180, 76, 38);
+        ctx.fillStyle = '#0d1016';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 34px "JetBrains Mono", monospace';
+        ctx.fillText(centerText, W / 2, stageCenterY + 2);
+
+        // Bottom Team (Visitante)
+        const botTeamY = stageCenterY + offsetFromCenter;
+        drawCircularCrest(
+          ctx,
+          W / 2,
+          botTeamY - 30,
+          crestRadius,
+          rightTeam.img,
+          rightTeam.short,
+          rightTeam.ring
+        );
+        ctx.fillStyle = '#71717a';
+        ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.fillText(rightTeam.role, W / 2, botTeamY + crestRadius + 6);
+        drawFittedTeamName(
+          ctx,
+          rightTeam.name,
+          W / 2,
+          botTeamY + crestRadius + 52,
+          W - 180,
+          isStory ? 50 : 44
+        );
+
+        // Bottom Schedule Card
+        drawRoundedRect(ctx, 76, footerY, W - 152, footerH, 24);
+        ctx.fillStyle = 'rgba(13, 16, 22, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#a1a1aa';
+        ctx.font = '600 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.fillText(formattedDate, W / 2, footerY + 50, W - 200);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 44px "JetBrains Mono", monospace';
+        ctx.fillText(`${localInfo.timeLabel} (${tz})`, W / 2, footerY + 105, W - 200);
+
+        // Two balanced rows of timezones
+        const row1 = zoneFormatted.slice(0, 3).join('   ·   ');
+        const row2 = zoneFormatted.slice(3).join('   ·   ');
+        ctx.fillStyle = '#a1a1aa';
+        ctx.font = '500 20px "JetBrains Mono", monospace';
+        ctx.fillText(row1, W / 2, footerY + (isStory ? 165 : 158), W - 200);
+        ctx.fillText(row2, W / 2, footerY + (isStory ? 198 : 188), W - 200);
+
+        if (match.venue) {
+          ctx.fillStyle = '#4f8bff';
+          ctx.font = '500 19px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.fillText(
+            `${match.venue}  ·  Formación ${match.formation}`,
+            W / 2,
+            footerY + footerH - 36,
+            W - 200
+          );
+        }
       }
 
-      setRendering(false);
+      setRenderedKey(posterKey);
     };
 
     void renderPoster();
     return () => {
       cancelled = true;
     };
-  }, [match, leagueName, localInfo.timeLabel, tz]);
+  }, [activeSpec, format, match, leagueName, localInfo.timeLabel, posterKey, tz]);
 
   const handleDownload = () => {
     const canvas = canvasRef.current;
@@ -400,8 +595,14 @@ export function MatchdayPosterModal({
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
+    const suffix =
+      format === 'ig_story'
+        ? 'historia-ig'
+        : format === 'ig_post'
+        ? 'post-ig'
+        : 'horizontal';
     a.href = url;
-    a.download = `matchday-interxi-vs-${slug || 'rival'}.png`;
+    a.download = `matchday-${suffix}-interxi-vs-${slug || 'rival'}.png`;
     a.click();
   };
 
@@ -419,7 +620,7 @@ export function MatchdayPosterModal({
       );
       if (!blob) throw new Error('No se pudo generar la imagen.');
 
-      const file = new File([blob], `matchday-${match.id}.webp`, {
+      const file = new File([blob], `matchday-${format}-${match.id}.webp`, {
         type: 'image/webp',
       });
 
@@ -428,7 +629,7 @@ export function MatchdayPosterModal({
 
       const { error: insertErr } = await supabase.from('media_gallery').insert({
         title: `Matchday · InterXI FC vs ${match.opponent_name}`,
-        caption: `${leagueName} · ${localInfo.dateLabel} · ${localInfo.timeLabel}`,
+        caption: `${leagueName} · ${localInfo.dateLabel} · ${localInfo.timeLabel} (${activeSpec.label})`,
         category: 'matchday',
         media_type: 'image',
         url: uploadRes.url,
@@ -461,7 +662,7 @@ export function MatchdayPosterModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="editorial-card max-h-[92dvh] w-full max-w-4xl space-y-4 overflow-y-auto p-4 sm:p-6"
+        className="editorial-card max-h-[94dvh] w-full max-w-4xl space-y-4 overflow-y-auto p-4 sm:p-6"
       >
         <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
           <div>
@@ -481,10 +682,49 @@ export function MatchdayPosterModal({
           </button>
         </div>
 
-        <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#07080b]">
+        {/* Format Selector */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-[#07080b] p-1">
+            {POSTER_FORMATS.map((item) => {
+              const Icon = item.icon;
+              const active = format === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setFormat(item.id);
+                    setSavedSuccess(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? 'bg-white text-[#07080b]'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                  <span
+                    className={`font-tabular text-[10px] ${
+                      active ? 'text-zinc-600' : 'text-zinc-500'
+                    }`}
+                  >
+                    {item.ratio}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="font-tabular text-[11px] text-zinc-500">
+            {activeSpec.width} × {activeSpec.height} px
+          </span>
+        </div>
+
+        <div className="relative flex justify-center overflow-hidden rounded-xl border border-white/10 bg-[#07080b] p-2">
           <canvas
             ref={canvasRef}
-            className="block h-auto w-full"
+            className="block max-h-[54dvh] w-auto max-w-full rounded-lg object-contain"
           />
           {rendering && (
             <div className="absolute inset-0 flex items-center justify-center bg-[#07080b]/80 text-xs text-zinc-300">
