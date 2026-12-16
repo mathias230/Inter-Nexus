@@ -58,6 +58,48 @@ const POSTER_FORMATS: PosterFormatSpec[] = [
   },
 ];
 
+const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
+  'America/Bogota': 'Colombia',
+  'America/Guayaquil': 'Ecuador',
+  'America/Lima': 'Perú',
+  'America/Mexico_City': 'México',
+  'America/Monterrey': 'México',
+  'America/Tijuana': 'México',
+  'America/Cancun': 'México',
+  'America/Argentina/Buenos_Aires': 'Argentina',
+  'America/Buenos_Aires': 'Argentina',
+  'America/Santiago': 'Chile',
+  'America/Caracas': 'Venezuela',
+  'America/Santo_Domingo': 'Rep. Dominicana',
+  'America/Montevideo': 'Uruguay',
+  'America/Asuncion': 'Paraguay',
+  'America/La_Paz': 'Bolivia',
+  'America/Panama': 'Panamá',
+  'America/Costa_Rica': 'Costa Rica',
+  'America/Guatemala': 'Guatemala',
+  'America/El_Salvador': 'El Salvador',
+  'America/Tegucigalpa': 'Honduras',
+  'America/Managua': 'Nicaragua',
+  'America/Havana': 'Cuba',
+  'America/Puerto_Rico': 'Puerto Rico',
+  'America/Sao_Paulo': 'Brasil',
+  'America/New_York': 'Estados Unidos',
+  'America/Chicago': 'Estados Unidos',
+  'America/Denver': 'Estados Unidos',
+  'America/Los_Angeles': 'Estados Unidos',
+  'Europe/Madrid': 'España',
+  'Atlantic/Canary': 'España',
+  'Europe/London': 'Reino Unido',
+  'Europe/Paris': 'Francia',
+  'Europe/Rome': 'Italia',
+};
+
+function getCountryLabelFromTimeZone(tz: string): string {
+  if (TIMEZONE_COUNTRY_MAP[tz]) return TIMEZONE_COUNTRY_MAP[tz];
+  const lastSegment = tz.split('/').pop() || tz;
+  return lastSegment.replace(/_/g, ' ');
+}
+
 interface MatchdayPosterModalProps {
   match: Match;
   canSaveToGallery: boolean;
@@ -65,14 +107,6 @@ interface MatchdayPosterModalProps {
   userId?: string | null;
   onClose: () => void;
 }
-
-const POSTER_ZONES = [
-  { label: 'COL/PER', zone: 'America/Bogota' },
-  { label: 'MEX', zone: 'America/Mexico_City' },
-  { label: 'CHI', zone: 'America/Santiago' },
-  { label: 'ARG', zone: 'America/Argentina/Buenos_Aires' },
-  { label: 'ESP', zone: 'Europe/Madrid' },
-];
 
 function loadImageElement(
   src: string,
@@ -114,7 +148,7 @@ function drawFittedTeamName(
   x: number,
   y: number,
   maxWidth: number,
-  baseSize = 46
+  baseSize = 48
 ) {
   let fontSize = baseSize;
   ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", Inter, system-ui, sans-serif`;
@@ -165,7 +199,7 @@ function drawCircularCrest(
     ctx.drawImage(img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
   } else {
     ctx.fillStyle = '#d4d4d8';
-    ctx.font = '600 40px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+    ctx.font = '600 42px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(fallbackText, cx, cy);
@@ -245,10 +279,8 @@ export function MatchdayPosterModal({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const posterKey = `${format}-${match.id}-${match.scheduled_at}-${match.interxi_score}-${match.opponent_score}`;
-  const rendering = renderedKey !== posterKey;
-
   const tz = getClientTimeZone();
+  const countryLabel = getCountryLabelFromTimeZone(tz);
   const localInfo = formatLocalMatchDate(match.scheduled_at, tz);
   const leagueName = match.league
     ? `${match.league.name}${
@@ -258,6 +290,9 @@ export function MatchdayPosterModal({
 
   const activeSpec =
     POSTER_FORMATS.find((f) => f.id === format) ?? POSTER_FORMATS[0];
+
+  const posterKey = `${format}-${match.id}-${match.scheduled_at}-${match.interxi_score}-${match.opponent_score}`;
+  const rendering = renderedKey !== posterKey;
 
   useEffect(() => {
     let cancelled = false;
@@ -336,16 +371,7 @@ export function MatchdayPosterModal({
         .format(matchDate)
         .toUpperCase();
 
-      const zoneFormatted = POSTER_ZONES.map((z) => {
-        const t = new Intl.DateTimeFormat('es-ES', {
-          timeZone: z.zone,
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        }).format(matchDate);
-        return `${z.label} ${t}`;
-      });
-
+      const timeWithCountry = `${localInfo.timeLabel} · ${countryLabel}`;
       const margin = 36;
       drawBackdropAndFrame(ctx, W, H, margin);
 
@@ -383,19 +409,19 @@ export function MatchdayPosterModal({
         ctx.lineTo(W - 76, 152);
         ctx.stroke();
 
-        drawCircularCrest(ctx, 410, 355, 112, leftTeam.img, leftTeam.short, leftTeam.ring);
+        drawCircularCrest(ctx, 410, 355, 118, leftTeam.img, leftTeam.short, leftTeam.ring);
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(leftTeam.role, 410, 515);
-        drawFittedTeamName(ctx, leftTeam.name, 410, 565, 480, 46);
+        drawFittedTeamName(ctx, leftTeam.name, 410, 565, 480, 48);
 
-        drawCircularCrest(ctx, 1190, 355, 112, rightTeam.img, rightTeam.short, rightTeam.ring);
+        drawCircularCrest(ctx, 1190, 355, 118, rightTeam.img, rightTeam.short, rightTeam.ring);
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(rightTeam.role, 1190, 515);
-        drawFittedTeamName(ctx, rightTeam.name, 1190, 565, 480, 46);
+        drawFittedTeamName(ctx, rightTeam.name, 1190, 565, 480, 48);
 
         drawRoundedRect(ctx, 720, 315, 160, 80, 40);
         ctx.fillStyle = '#0d1016';
@@ -414,58 +440,47 @@ export function MatchdayPosterModal({
         ctx.font = 'italic 500 22px Georgia, serif';
         ctx.fillText('Milano Eternal', 800, 442);
 
-        drawRoundedRect(ctx, 76, 650, W - 152, 174, 22);
+        drawRoundedRect(ctx, 76, 655, W - 152, 168, 22);
         ctx.fillStyle = 'rgba(13, 16, 22, 0.94)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '600 28px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(
-          `${formattedDate}  ·  ${localInfo.timeLabel} (${tz})`,
-          W / 2,
-          705,
-          W - 220
-        );
-
         ctx.fillStyle = '#a1a1aa';
-        ctx.font = '500 20px "JetBrains Mono", monospace';
-        ctx.fillText(zoneFormatted.join('   ·   '), W / 2, 760, W - 220);
+        ctx.font = '600 21px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(formattedDate, W / 2, 704, W - 220);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 42px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.fillText(timeWithCountry, W / 2, 762, W - 220);
 
         if (match.venue) {
           ctx.fillStyle = '#4f8bff';
-          ctx.font = '500 17px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-          ctx.fillText(
-            `${match.venue}  ·  Formación ${match.formation}`,
-            W / 2,
-            798,
-            W - 220
-          );
+          ctx.font = '500 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.fillText(match.venue, W / 2, 804, W - 220);
         }
       } else {
         // VERTICAL: 4:5 (1080x1350) OR 9:16 STORY (1080x1920)
         const isStory = format === 'ig_story';
-        const topSafe = isStory ? 130 : 88;
-        const bottomSafe = isStory ? H - 135 : H - 72;
+        const topSafe = isStory ? 135 : 88;
+        const bottomSafe = isStory ? H - 140 : H - 68;
 
-        // Top Eyebrow + League Pill
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#4f8bff';
-        ctx.font = '600 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.font = '600 23px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
         ctx.fillText('MATCHDAY  ·  INTERXI FC', W / 2, topSafe);
 
-        ctx.font = 'italic 500 24px Georgia, serif';
+        ctx.font = 'italic 500 25px Georgia, serif';
         ctx.fillStyle = '#d4bf92';
-        ctx.fillText('Milano Eternal', W / 2, topSafe + 40);
+        ctx.fillText('Milano Eternal', W / 2, topSafe + 42);
 
         const leagueText = leagueName.toUpperCase();
-        ctx.font = '500 21px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        const leagueW = Math.min(W - 160, ctx.measureText(leagueText).width + 64);
-        drawRoundedRect(ctx, (W - leagueW) / 2, topSafe + 72, leagueW, 48, 24);
+        ctx.font = '500 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        const leagueW = Math.min(W - 160, ctx.measureText(leagueText).width + 68);
+        drawRoundedRect(ctx, (W - leagueW) / 2, topSafe + 76, leagueW, 50, 25);
         ctx.fillStyle = 'rgba(212, 191, 146, 0.12)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(212, 191, 146, 0.45)';
@@ -473,22 +488,30 @@ export function MatchdayPosterModal({
         ctx.stroke();
 
         ctx.fillStyle = '#d4bf92';
-        ctx.fillText(leagueText, W / 2, topSafe + 97, leagueW - 32);
+        ctx.fillText(leagueText, W / 2, topSafe + 102, leagueW - 32);
 
-        // Compute vertical team stage centers cleanly between header and footer box
-        const footerH = isStory ? 290 : 250;
+        // Compact single-timezone schedule card at bottom
+        const footerH = isStory ? 210 : 176;
         const footerY = bottomSafe - footerH;
-        const stageTop = topSafe + 150;
-        const stageCenterY = (stageTop + footerY) / 2;
-        const offsetFromCenter = isStory ? 265 : 195;
-        const crestRadius = isStory ? 116 : 96;
+        const headerBottom = topSafe + 145;
+        const stageCenterY = Math.round((headerBottom + footerY) / 2);
+
+        // Collision-free vertical offsets around VS badge [stageCenterY - 38, stageCenterY + 38]
+        const vsHalfH = 38;
+        const crestRadius = isStory ? 132 : 106;
+        const topNameY = stageCenterY - vsHalfH - (isStory ? 95 : 58);
+        const topRoleY = topNameY - 48;
+        const topCrestY = topRoleY - 32 - crestRadius;
+
+        const botCrestY = stageCenterY + vsHalfH + (isStory ? 85 : 54) + crestRadius;
+        const botRoleY = botCrestY + crestRadius + 32;
+        const botNameY = botRoleY + 46;
 
         // Top Team (Local)
-        const topTeamY = stageCenterY - offsetFromCenter;
         drawCircularCrest(
           ctx,
           W / 2,
-          topTeamY - 30,
+          topCrestY,
           crestRadius,
           leftTeam.img,
           leftTeam.short,
@@ -496,18 +519,18 @@ export function MatchdayPosterModal({
         );
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.fillText(leftTeam.role, W / 2, topTeamY + crestRadius + 6);
+        ctx.fillText(leftTeam.role, W / 2, topRoleY);
         drawFittedTeamName(
           ctx,
           leftTeam.name,
           W / 2,
-          topTeamY + crestRadius + 52,
+          topNameY,
           W - 180,
-          isStory ? 50 : 44
+          isStory ? 54 : 46
         );
 
         // Center VS / Score
-        drawRoundedRect(ctx, W / 2 - 90, stageCenterY - 38, 180, 76, 38);
+        drawRoundedRect(ctx, W / 2 - 90, stageCenterY - vsHalfH, 180, vsHalfH * 2, 38);
         ctx.fillStyle = '#0d1016';
         ctx.fill();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
@@ -519,11 +542,10 @@ export function MatchdayPosterModal({
         ctx.fillText(centerText, W / 2, stageCenterY + 2);
 
         // Bottom Team (Visitante)
-        const botTeamY = stageCenterY + offsetFromCenter;
         drawCircularCrest(
           ctx,
           W / 2,
-          botTeamY - 30,
+          botCrestY,
           crestRadius,
           rightTeam.img,
           rightTeam.short,
@@ -531,17 +553,17 @@ export function MatchdayPosterModal({
         );
         ctx.fillStyle = '#71717a';
         ctx.font = '600 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.fillText(rightTeam.role, W / 2, botTeamY + crestRadius + 6);
+        ctx.fillText(rightTeam.role, W / 2, botRoleY);
         drawFittedTeamName(
           ctx,
           rightTeam.name,
           W / 2,
-          botTeamY + crestRadius + 52,
+          botNameY,
           W - 180,
-          isStory ? 50 : 44
+          isStory ? 54 : 46
         );
 
-        // Bottom Schedule Card
+        // Clean Footer Card (Day + Local Time & Country)
         drawRoundedRect(ctx, 76, footerY, W - 152, footerH, 24);
         ctx.fillStyle = 'rgba(13, 16, 22, 0.94)';
         ctx.fill();
@@ -550,28 +572,30 @@ export function MatchdayPosterModal({
         ctx.stroke();
 
         ctx.fillStyle = '#a1a1aa';
-        ctx.font = '600 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.fillText(formattedDate, W / 2, footerY + 50, W - 200);
+        ctx.font = `600 ${isStory ? 24 : 21}px "Plus Jakarta Sans", Inter, system-ui, sans-serif`;
+        ctx.fillText(
+          formattedDate,
+          W / 2,
+          footerY + (isStory ? 54 : 46),
+          W - 200
+        );
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = '600 44px "JetBrains Mono", monospace';
-        ctx.fillText(`${localInfo.timeLabel} (${tz})`, W / 2, footerY + 105, W - 200);
-
-        // Two balanced rows of timezones
-        const row1 = zoneFormatted.slice(0, 3).join('   ·   ');
-        const row2 = zoneFormatted.slice(3).join('   ·   ');
-        ctx.fillStyle = '#a1a1aa';
-        ctx.font = '500 20px "JetBrains Mono", monospace';
-        ctx.fillText(row1, W / 2, footerY + (isStory ? 165 : 158), W - 200);
-        ctx.fillText(row2, W / 2, footerY + (isStory ? 198 : 188), W - 200);
+        ctx.font = `600 ${isStory ? 52 : 44}px "Plus Jakarta Sans", Inter, system-ui, sans-serif`;
+        ctx.fillText(
+          timeWithCountry,
+          W / 2,
+          footerY + (isStory ? 116 : 100),
+          W - 200
+        );
 
         if (match.venue) {
           ctx.fillStyle = '#4f8bff';
-          ctx.font = '500 19px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.font = `500 ${isStory ? 20 : 18}px "Plus Jakarta Sans", Inter, system-ui, sans-serif`;
           ctx.fillText(
-            `${match.venue}  ·  Formación ${match.formation}`,
+            match.venue,
             W / 2,
-            footerY + footerH - 36,
+            footerY + footerH - (isStory ? 34 : 28),
             W - 200
           );
         }
@@ -584,7 +608,7 @@ export function MatchdayPosterModal({
     return () => {
       cancelled = true;
     };
-  }, [activeSpec, format, match, leagueName, localInfo.timeLabel, posterKey, tz]);
+  }, [activeSpec, countryLabel, format, match, leagueName, localInfo.timeLabel, posterKey, tz]);
 
   const handleDownload = () => {
     const canvas = canvasRef.current;
@@ -629,7 +653,7 @@ export function MatchdayPosterModal({
 
       const { error: insertErr } = await supabase.from('media_gallery').insert({
         title: `Matchday · InterXI FC vs ${match.opponent_name}`,
-        caption: `${leagueName} · ${localInfo.dateLabel} · ${localInfo.timeLabel} (${activeSpec.label})`,
+        caption: `${leagueName} · ${localInfo.dateLabel} · ${localInfo.timeLabel} (${countryLabel})`,
         category: 'matchday',
         media_type: 'image',
         url: uploadRes.url,
@@ -717,7 +741,7 @@ export function MatchdayPosterModal({
           </div>
 
           <span className="font-tabular text-[11px] text-zinc-500">
-            {activeSpec.width} × {activeSpec.height} px
+            {activeSpec.width} × {activeSpec.height} px · Hora de {countryLabel}
           </span>
         </div>
 
