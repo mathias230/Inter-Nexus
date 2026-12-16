@@ -10,6 +10,7 @@ import {
   Edit3,
   Eye,
   Film,
+  ImagePlus,
   Lock,
   Save,
   Send,
@@ -28,6 +29,7 @@ import { ClubCrest } from './ClubCrest';
 import { CountdownClock } from './CountdownClock';
 import { TacticalPitch } from './TacticalPitch';
 import { CloudinaryUploader } from './CloudinaryUploader';
+import { MatchdayPosterModal } from './MatchdayPosterModal';
 
 interface MatchDetailClientProps {
   initialMatch: Match;
@@ -60,6 +62,7 @@ export function MatchDetailClient({
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [sendingDiscord, setSendingDiscord] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -310,15 +313,26 @@ export function MatchDetailClient({
           Volver a Partidos
         </Link>
 
-        {isAdmin && (
-          <Link
-            href="/admin"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#d4bf92]/40 bg-[#d4bf92]/10 px-4 py-1.5 text-xs font-medium text-[#d4bf92] transition hover:bg-[#d4bf92]/20"
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPosterOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#4f8bff]/40 bg-[#4f8bff]/10 px-4 py-1.5 text-xs font-medium text-[#9cc0ff] transition hover:bg-[#4f8bff]/20"
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Gestionar en Admin
-          </Link>
-        )}
+            <ImagePlus className="h-3.5 w-3.5" />
+            Generar Matchday
+          </button>
+
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#d4bf92]/40 bg-[#d4bf92]/10 px-4 py-1.5 text-xs font-medium text-[#d4bf92] transition hover:bg-[#d4bf92]/20"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Gestionar en Admin
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* SCOREBOARD HERO */}
@@ -360,7 +374,7 @@ export function MatchDetailClient({
         </div>
 
         {/* Score Row (Teams + VS/Score above, Countdown & Schedule below) */}
-        <div className="grid items-center gap-5 md:grid-cols-3 md:gap-6">
+        <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-8">
           <div className="flex flex-col items-center justify-center gap-2.5 text-center md:flex-row md:justify-start md:gap-3.5 md:text-left">
             <ClubCrest size="md" />
             <div className="min-w-0">
@@ -423,6 +437,7 @@ export function MatchDetailClient({
           <CountdownClock
             scheduledAt={match.scheduled_at}
             status={match.status}
+            centered
           />
         </div>
 
@@ -1068,6 +1083,16 @@ export function MatchDetailClient({
             )}
           </div>
         </div>
+      )}
+
+      {posterOpen && (
+        <MatchdayPosterModal
+          match={match}
+          canSaveToGallery={Boolean(user && (isApprovedPlayer || isAdmin))}
+          isAdmin={isAdmin}
+          userId={user?.id}
+          onClose={() => setPosterOpen(false)}
+        />
       )}
     </div>
   );
