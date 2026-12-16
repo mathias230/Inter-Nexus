@@ -23,7 +23,7 @@ export function Navbar() {
     href === '/' ? pathname === '/' : pathname.startsWith(href);
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/[0.07] bg-[#07080b]/90 backdrop-blur-md">
+    <header className="fixed top-0 left-0 right-0 z-40 border-b border-white/[0.07] bg-[#07080b]/90 backdrop-blur-md">
       <div className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6 lg:px-8">
         {/* Minimalist Geometric Emblem + Brand */}
         <Link

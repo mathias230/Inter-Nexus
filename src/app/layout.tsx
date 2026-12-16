@@ -32,7 +32,7 @@ export default function RootLayout({
           <RealtimeSync />
           <SerpentBackdrop />
           <Navbar />
-          <main className="relative z-10 w-full flex-1 overflow-x-clip pt-16 sm:pt-20">
+          <main className="relative w-full flex-1 overflow-x-clip pt-16 sm:pt-20">
             <AccountStatusBanner />
             {children}
           </main>
