@@ -55,7 +55,7 @@ export function HomeView({
                 <p className="text-[11px] uppercase tracking-[0.22em] text-zinc-500">
                   Milano Eternal
                 </p>
-                <p className="text-sm font-medium leading-snug text-zinc-200">
+                <p className="break-words text-sm font-medium leading-snug text-zinc-200">
                   {settings?.tagline || 'La Hermandad de la Serpiente Azul'}
                 </p>
               </div>
@@ -106,7 +106,7 @@ export function HomeView({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
                   <div className="min-w-0">
                     <p className="text-xs text-zinc-500">
                       {nextMatch.is_home ? 'Local' : 'Visitante'}

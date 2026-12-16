@@ -24,16 +24,16 @@ export function Navbar() {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/[0.07] bg-[#07080b]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between gap-3 px-4 sm:h-20 sm:px-6 lg:px-8">
         {/* Minimalist Geometric Emblem + Brand */}
         <Link
           href="/"
-          className="group flex shrink-0 items-center gap-2.5 focus:outline-none sm:gap-3"
+          className="group flex shrink-0 items-center gap-3 focus:outline-none"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#0d1016] transition group-hover:border-[#4f8bff]/50">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#0d1016] transition group-hover:border-[#4f8bff]/50">
             <svg
               viewBox="0 0 24 24"
-              className="h-4 w-4"
+              className="h-4.5 w-4.5"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.5"
@@ -48,7 +48,7 @@ export function Navbar() {
               />
             </svg>
           </span>
-          <span className="text-sm font-semibold uppercase tracking-[0.14em] text-white sm:text-base sm:tracking-[0.16em]">
+          <span className="text-base font-semibold uppercase tracking-[0.14em] text-white sm:tracking-[0.16em]">
             InterXI <span className="font-light text-zinc-400">FC</span>
           </span>
         </Link>
@@ -123,9 +123,9 @@ export function Navbar() {
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-label="Abrir menú"
-          className="rounded-full border border-white/15 p-2 text-white md:hidden"
+          className="rounded-full border border-white/20 bg-[#0d1016] p-2.5 text-white transition hover:border-white/40 md:hidden"
         >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
