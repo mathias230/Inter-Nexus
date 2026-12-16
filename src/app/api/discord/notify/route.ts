@@ -4,6 +4,7 @@ import {
   buildLineupEmbed,
   buildMatchResultEmbed,
   buildMatchScheduledEmbed,
+  type DiscordChannelKey,
   type DiscordNotifyType,
 } from '@/lib/discord';
 import type { Match, MatchPlayerStat } from '@/types/database';
@@ -23,10 +24,55 @@ function resolveSiteUrl(request: Request): string {
   return 'https://interxifc.vercel.app';
 }
 
+const CHANNEL_LABELS: Record<DiscordChannelKey, string> = {
+  matches: 'Partidos Próximos',
+  results: 'Resultados',
+  lineups: 'Alineaciones',
+};
+
+function resolveWebhookForTarget(
+  target: DiscordChannelKey,
+  integration: {
+    discord_webhook_url?: string | null;
+    webhook_matches_url?: string | null;
+    webhook_results_url?: string | null;
+    webhook_lineups_url?: string | null;
+  } | null
+): string {
+  const legacyDb = integration?.discord_webhook_url?.trim() || '';
+  const legacyEnv = process.env.DISCORD_WEBHOOK_URL?.trim() || '';
+
+  if (target === 'matches') {
+    return (
+      integration?.webhook_matches_url?.trim() ||
+      legacyDb ||
+      process.env.DISCORD_WEBHOOK_MATCHES_URL?.trim() ||
+      legacyEnv
+    );
+  }
+  if (target === 'results') {
+    return (
+      integration?.webhook_results_url?.trim() ||
+      legacyDb ||
+      process.env.DISCORD_WEBHOOK_RESULTS_URL?.trim() ||
+      legacyEnv
+    );
+  }
+  return (
+    integration?.webhook_lineups_url?.trim() ||
+    legacyDb ||
+    process.env.DISCORD_WEBHOOK_LINEUPS_URL?.trim() ||
+    legacyEnv
+  );
+}
+
 export async function POST(request: Request) {
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
-    return NextResponse.json({ sent: false, error: 'Servidor no disponible.' }, { status: 500 });
+    return NextResponse.json(
+      { sent: false, error: 'Servidor no disponible.' },
+      { status: 500 }
+    );
   }
 
   const {
@@ -34,7 +80,10 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ sent: false, error: 'No autorizado' }, { status: 401 });
+    return NextResponse.json(
+      { sent: false, error: 'No autorizado' },
+      { status: 401 }
+    );
   }
 
   const { data: profile } = await supabase
@@ -52,11 +101,15 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => ({}));
   const type = body.type as DiscordNotifyType | undefined;
+  const channel = (body.channel as DiscordChannelKey | undefined) ?? 'matches';
   const matchId = typeof body.matchId === 'string' ? body.matchId : '';
   const manual = Boolean(body.manual);
 
   if (!type) {
-    return NextResponse.json({ sent: false, error: 'Tipo de aviso inválido.' }, { status: 400 });
+    return NextResponse.json(
+      { sent: false, error: 'Tipo de aviso inválido.' },
+      { status: 400 }
+    );
   }
 
   const { data: integration } = await supabase
@@ -65,16 +118,22 @@ export async function POST(request: Request) {
     .eq('id', 1)
     .maybeSingle();
 
-  const webhookUrl =
-    integration?.discord_webhook_url?.trim() ||
-    process.env.DISCORD_WEBHOOK_URL?.trim() ||
-    '';
+  const targetChannel: DiscordChannelKey =
+    type === 'match_scheduled'
+      ? 'matches'
+      : type === 'match_result'
+      ? 'results'
+      : type === 'match_lineup'
+      ? 'lineups'
+      : channel;
+
+  const webhookUrl = resolveWebhookForTarget(targetChannel, integration);
 
   if (!webhookUrl) {
     return NextResponse.json({
       sent: false,
       skipped: true,
-      reason: 'Sin Webhook de Discord configurado.',
+      reason: `Sin Webhook configurado para el canal de ${CHANNEL_LABELS[targetChannel]}.`,
     });
   }
 
@@ -99,12 +158,17 @@ export async function POST(request: Request) {
       username: 'InterXI FC · Milano Eternal',
       embeds: [
         {
-          title: '✅ Conexión con Discord Activa · InterXI FC',
+          title: `✅ Canal de ${CHANNEL_LABELS[targetChannel]} conectado`,
           url: siteUrl,
-          color: 0x4f8bff,
-          description: `El Webhook oficial de **InterXI FC** está conectado correctamente.\n\n🕒 Hora actual en tu zona: <t:${nowUnix}:F>`,
+          color:
+            targetChannel === 'matches'
+              ? 0x4f8bff
+              : targetChannel === 'results'
+              ? 0x10b981
+              : 0xd4bf92,
+          description: `Este canal recibirá automáticamente los avisos de **${CHANNEL_LABELS[targetChannel]}** de **InterXI FC**.\n\n🕒 Hora actual: <t:${nowUnix}:F>`,
           footer: {
-            text: 'Recibirás avisos de partidos, alineaciones y resultados.',
+            text: 'InterXI FC · Prueba de Webhook',
           },
           timestamp: new Date().toISOString(),
         },

@@ -564,6 +564,9 @@ create policy "Admins can update media"
 create table if not exists public.club_integrations (
   id integer primary key default 1 check (id = 1),
   discord_webhook_url text,
+  webhook_matches_url text,
+  webhook_results_url text,
+  webhook_lineups_url text,
   notify_on_match boolean not null default true,
   notify_on_result boolean not null default true,
   notify_on_lineup boolean not null default true,

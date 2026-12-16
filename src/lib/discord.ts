@@ -6,6 +6,8 @@ export type DiscordNotifyType =
   | 'match_lineup'
   | 'test';
 
+export type DiscordChannelKey = 'matches' | 'results' | 'lineups';
+
 export interface DiscordNotifyResult {
   sent: boolean;
   skipped?: boolean;
@@ -285,6 +287,7 @@ export function buildLineupEmbed(
 
 export async function notifyDiscord(payload: {
   type: DiscordNotifyType;
+  channel?: DiscordChannelKey;
   matchId?: string;
   manual?: boolean;
 }): Promise<DiscordNotifyResult> {

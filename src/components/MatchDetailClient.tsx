@@ -359,9 +359,9 @@ export function MatchDetailClient({
           </div>
         </div>
 
-        {/* Score Row (Mobile Centered Stack -> Desktop 3 Columns) */}
-        <div className="grid items-center gap-6 md:grid-cols-3">
-          <div className="flex items-center justify-center gap-3.5 text-center md:justify-start md:text-left">
+        {/* Score Row (Teams + VS/Score above, Countdown & Schedule below) */}
+        <div className="grid items-center gap-5 md:grid-cols-3 md:gap-6">
+          <div className="flex flex-col items-center justify-center gap-2.5 text-center md:flex-row md:justify-start md:gap-3.5 md:text-left">
             <ClubCrest size="md" />
             <div className="min-w-0">
               <p className="text-xs uppercase tracking-widest text-zinc-500">
@@ -388,19 +388,13 @@ export function MatchDetailClient({
                 </span>
               </div>
             ) : (
-              <div className="font-tabular rounded-full border border-white/15 bg-[#07080b] px-6 py-2.5 text-base font-medium tracking-widest text-zinc-300 sm:text-lg">
+              <div className="font-tabular rounded-full border border-white/15 bg-[#07080b] px-6 py-2 text-sm font-medium tracking-widest text-zinc-300 sm:py-2.5 sm:text-lg">
                 VS
               </div>
             )}
-            <div className="mt-4 flex w-full justify-center">
-              <CountdownClock
-                scheduledAt={match.scheduled_at}
-                status={match.status}
-              />
-            </div>
           </div>
 
-          <div className="flex flex-row-reverse items-center justify-center gap-3.5 text-center md:flex-row md:justify-end md:text-right">
+          <div className="flex flex-col-reverse items-center justify-center gap-2.5 text-center md:flex-row md:justify-end md:gap-3.5 md:text-right">
             <div className="min-w-0">
               <p className="text-xs uppercase tracking-widest text-zinc-500">
                 {match.is_home ? 'Visitante' : 'Local'}
@@ -423,6 +417,13 @@ export function MatchDetailClient({
               )}
             </div>
           </div>
+        </div>
+
+        <div className="mt-6 flex justify-center border-t border-white/[0.06] pt-5">
+          <CountdownClock
+            scheduledAt={match.scheduled_at}
+            status={match.status}
+          />
         </div>
 
         {match.summary && (
@@ -594,7 +595,7 @@ export function MatchDetailClient({
 
         {stats.length === 0 ? (
           <div className="rounded-xl border border-white/[0.07] bg-[#07080b] p-8 text-center text-sm text-zinc-400">
-            El Admin aún no ha asignado jugadores a este partido.
+            Alineación pendiente de confirmar. Los convocados y sus estadísticas aparecerán aquí cuando se publiquen.
           </div>
         ) : (
           <>

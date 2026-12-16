@@ -101,15 +101,22 @@ $$;
 
 grant execute on function public.get_taken_jerseys() to anon, authenticated;
 
--- 4. Tabla privada (solo Admin) para integración de Discord Webhook
+-- 4. Tabla privada (solo Admin) para integración de Discord Webhooks (3 canales)
 create table if not exists public.club_integrations (
   id integer primary key default 1 check (id = 1),
   discord_webhook_url text,
+  webhook_matches_url text,
+  webhook_results_url text,
+  webhook_lineups_url text,
   notify_on_match boolean not null default true,
   notify_on_result boolean not null default true,
   notify_on_lineup boolean not null default true,
   updated_at timestamptz not null default now()
 );
+
+alter table public.club_integrations add column if not exists webhook_matches_url text;
+alter table public.club_integrations add column if not exists webhook_results_url text;
+alter table public.club_integrations add column if not exists webhook_lineups_url text;
 
 drop trigger if exists trg_club_integrations_updated_at on public.club_integrations;
 create trigger trg_club_integrations_updated_at

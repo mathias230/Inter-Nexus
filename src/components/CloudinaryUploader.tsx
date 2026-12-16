@@ -25,7 +25,7 @@ export function CloudinaryUploader({
   folder = 'interxi-fc',
   accept = 'image/*,video/*',
   label = 'Subir foto o video',
-  helperText = 'Soporta JPG, PNG, WEBP, MP4, MOV, WEBM',
+  helperText = 'Compresión automática (JPG, PNG, WEBP · MP4/MOV máx. 40 MB)',
   currentUrl,
   currentType = 'image',
   onUploaded,
@@ -78,7 +78,9 @@ export function CloudinaryUploader({
           <>
             <Loader2 className="h-6 w-6 animate-spin text-[#4f8bff]" />
             <p className="text-xs font-medium text-zinc-200">
-              Subiendo archivo... {progress}%
+              {progress === 0
+                ? 'Optimizando archivo...'
+                : `Subiendo archivo... ${progress}%`}
             </p>
             <div className="h-1 w-48 overflow-hidden rounded-full bg-white/10">
               <div

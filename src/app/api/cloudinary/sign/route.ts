@@ -52,10 +52,20 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const rawFolder = typeof body.folder === 'string' ? body.folder : 'interxi-fc';
     const sanitizedFolder = rawFolder.replace(/[^a-zA-Z0-9/_-]/g, '') || 'interxi-fc';
+    const isVideo = body.resourceType === 'video';
+    const isSmallCrest =
+      sanitizedFolder.includes('avatars') || sanitizedFolder.includes('opponents');
+
+    // Incoming transformation compresses the stored asset on Cloudinary to save quota
+    const transformation = isVideo
+      ? 'c_limit,w_1280,h_720,q_auto:eco,f_mp4'
+      : isSmallCrest
+      ? 'c_limit,w_800,h_800,q_auto:good,f_webp'
+      : 'c_limit,w_1600,h_1600,q_auto:good,f_webp';
 
     if (apiKey && apiSecret) {
       const timestamp = Math.floor(Date.now() / 1000);
-      const paramsToSign = `folder=${sanitizedFolder}&timestamp=${timestamp}${apiSecret}`;
+      const paramsToSign = `folder=${sanitizedFolder}&timestamp=${timestamp}&transformation=${transformation}${apiSecret}`;
       const signature = crypto
         .createHash('sha1')
         .update(paramsToSign)
@@ -68,6 +78,7 @@ export async function POST(request: Request) {
         timestamp,
         signature,
         folder: sanitizedFolder,
+        transformation,
       });
     }
 
